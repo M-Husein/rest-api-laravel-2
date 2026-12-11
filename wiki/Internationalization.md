@@ -186,9 +186,35 @@ Translations for a new language:
 - `php artisan locale:sync {code}` imports `lang/{code}/`, `{code}.json`, and
   `custom/common/{code}.json` (missing keys only; `--force` overwrites).
 - The `lang/` folder is the seed/reset source. Missing strings fall back to
-  English at runtime; the 14 preset languages ship without files.
+  English at runtime; the 14 non-default presets ship no backend
+  `lang/{code}/` files or `{code}.json` — only `custom/common/{code}.json`
+  (see below).
 - antd component strings live under the `common` group with the `antd.*` key
   prefix (see Adapters below).
+
+### What ships by default, and what each file is for
+
+Only `en` and `id` are **active** in a default install. Everything else that
+ships is seed data, a catalog, or static metadata for languages an admin may
+add later — three layers that are easy to confuse:
+
+| Layer | Files | Purpose |
+|---|---|---|
+| Active registry | `languages` DB rows (`LanguagesTableSeeder` seeds only `en,id`) + static fallback in `config/localizer.php` | Decides localized URLs, switcher, hreflang, and validation. `LocaleConfig::refresh()` merges active DB rows into runtime config; the static `en/id` list is only used before the table exists. |
+| Backend strings | `lang/{en,id}/*.php` (`validation`, `auth`, `passwords`, `pagination`, `actions`, `http-statuses`) and `lang/{en,id}.json` | Server-side framework/app strings. `en` is the base structure other locales overlay or fall back to. `ImportDefaultTranslationsSeeder` / `locale:sync --force` import them into `language_lines` (one group per PHP file; root JSON becomes group `system`). The 14 presets no longer ship these files: the importer skips missing directories and missing strings fall back to English. |
+| Frontend component strings | `lang/custom/common/{code}.json` (16 files) | `antd.*` + `calendar.*` keys (group `common`), extracted from the official antd/dayjs locale modules. This is a **seed source only** — nothing reads it at runtime. `locale:sync` imports it into `language_lines`, and the adapters read it via i18n. All 16 ship so a newly added language gets localized datepickers/calendars immediately instead of the English defaults hard-coded in the adapters. |
+| Page/SEO strings | `lang/custom/page/{en,id}/*.json` (`login`, `register`, `forgot-password`, `update-password`, `verification`) | `PageTranslation` rows imported by `ImportPageTranslationsSeeder` for `site` preset metadata. Only `en/id` ship; other locales are created from the DB/admin side and missing directories are skipped. |
+| Preset catalog | `packages/locale-switcher/resources/locales.preset.php` (16 entries: `code`, `name`, `native_name`, `direction`, `weekStart`), loaded by `LocalePresets` | Single backend source of truth for **addable** languages: the `language-presets` endpoint and admin Select, name/direction defaulting on store, and `locale:add` defaults. It is *not* the active list — a preset becomes supported only after a `languages` row is created via admin UI, API, or CLI. The `en/id` rows stay so the endpoint/UI remain consistent (shown as disabled once added). |
+| Frontend locale metadata | `packages/ui/resources/ts/i18n/localeMeta.ts`, plus ordinal/meridiem maps in `dayjsAdapter.ts` | Static per-code `direction` / `weekStart` / `monthBeforeYear` (and ordinal/meridiem quirks), mirroring the official antd/dayjs locales. Contains **no translation strings**. Feeds `document.dir` (`loadLocale`), dayjs `weekStart`, and antd `monthBeforeYear`. Unknown codes fall back to `ltr` + Monday + month-before-year, so custom codes work, but e.g. Arabic needs its entry to render RTL on the frontend. Keep it in sync with the preset catalog. |
+| Flag icons | `public/media/img/flags/lang-{code}.svg` | Avatar image in `LanguageMenu` per active code. Optional: a missing flag falls back to the two-letter initials. All 16 presets ship one. |
+
+Deleting any of these files does not deactivate a language: files are seed
+sources/catalog/metadata, while supported locales come from the DB. To retire
+a language from an existing install, deactivate or delete its `languages` row
+(Settings → Languages) and reset affected `users.lang` values; deleting files
+only prevents that content from being re-imported or reset. Conversely, adding
+a file alone does not activate a language — a DB row plus
+`php artisan locale:sync {code}` are still required.
 
 ## Adapters (no runtime locale imports)
 
