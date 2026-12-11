@@ -206,9 +206,35 @@ Terjemahan untuk bahasa baru:
 - `php artisan locale:sync {code}` mengimpor `lang/{code}/`, `{code}.json`,
   dan `custom/common/{code}.json` (hanya key yang belum ada; `--force` menimpa).
 - Folder `lang/` adalah sumber seed/reset. String yang belum ada fallback ke
-  Inggris saat runtime; 14 bahasa preset dikirim tanpa file.
+  Inggris saat runtime; 14 preset non-default tidak dikirim dengan file
+  backend `lang/{code}/` maupun `{code}.json` — hanya
+  `custom/common/{code}.json` (lihat di bawah).
 - String komponen antd ada di grup `common` dengan prefix key `antd.*`
   (lihat Adapter di bawah).
+
+### Apa saja yang dikirim secara default, dan fungsi tiap file
+
+Hanya `en` dan `id` yang **aktif** pada install default. Sisanya yang dikirim
+adalah data seed, katalog, atau metadata statis untuk bahasa yang bisa
+ditambahkan admin nanti — tiga lapis yang mudah tertukar:
+
+| Lapis | File | Fungsi |
+|---|---|---|
+| Registry aktif | Baris DB `languages` (`LanguagesTableSeeder` hanya men-seed `en,id`) + fallback statis di `config/localizer.php` | Menentukan URL terlokalisasi, switcher, hreflang, dan validasi. `LocaleConfig::refresh()` menggabungkan baris DB aktif ke config runtime; daftar statis `en/id` hanya dipakai sebelum tabel ada. |
+| String backend | `lang/{en,id}/*.php` (`validation`, `auth`, `passwords`, `pagination`, `actions`, `http-statuses`) dan `lang/{en,id}.json` | String framework/aplikasi sisi server. `en` adalah struktur dasar yang menjadi overlay/fallback locale lain. `ImportDefaultTranslationsSeeder` / `locale:sync --force` mengimpornya ke `language_lines` (satu grup per file PHP; JSON root menjadi grup `system`). Ke-14 preset tidak lagi mengirim file ini: importer melewati direktori yang tidak ada dan string yang hilang fallback ke Inggris. |
+| String komponen frontend | `lang/custom/common/{code}.json` (16 file) | Key `antd.*` + `calendar.*` (grup `common`), diekstrak dari modul locale resmi antd/dayjs. Ini **sumber seed saja** — tidak dibaca saat runtime. `locale:sync` mengimpornya ke `language_lines`, dan adapter membacanya via i18n. Ke-16 file dikirim agar bahasa yang baru ditambahkan langsung memiliki datepicker/calendar terlokalisasi, bukan default Inggris yang hard-coded di adapter. |
+| String halaman/SEO | `lang/custom/page/{en,id}/*.json` (`login`, `register`, `forgot-password`, `update-password`, `verification`) | Baris `PageTranslation` yang diimpor `ImportPageTranslationsSeeder` untuk metadata preset `site`. Hanya `en/id` yang dikirim; locale lain dibuat dari sisi DB/admin dan direktori yang tidak ada dilewati. |
+| Katalog preset | `packages/locale-switcher/resources/locales.preset.php` (16 entri: `code`, `name`, `native_name`, `direction`, `weekStart`), dimuat oleh `LocalePresets` | Sumber kebenaran tunggal sisi backend untuk bahasa yang **bisa ditambahkan**: endpoint `language-presets` dan Select admin, default nama/direction saat store, dan default `locale:add`. Ini *bukan* daftar aktif — preset baru menjadi supported setelah baris `languages` dibuat via UI admin, API, atau CLI. Baris `en/id` dipertahankan agar endpoint/UI konsisten (tampil disabled setelah ditambahkan). |
+| Metadata locale frontend | `packages/ui/resources/ts/i18n/localeMeta.ts`, ditambah map ordinal/meridiem di `dayjsAdapter.ts` | `direction` / `weekStart` / `monthBeforeYear` statis per kode (dan keunikan ordinal/meridiem), mencerminkan locale resmi antd/dayjs. **Tidak berisi string terjemahan.** Mengisi `document.dir` (`loadLocale`), `weekStart` dayjs, dan `monthBeforeYear` antd. Kode tak dikenal fallback ke `ltr` + Senin + month-before-year, jadi kode kustom tetap bekerja, tetapi mis. Arab membutuhkan entri ini agar tampil RTL di frontend. Jagalah sinkron dengan katalog preset. |
+| Ikon bendera | `public/media/img/flags/lang-{code}.svg` | Gambar avatar di `LanguageMenu` per kode aktif. Opsional: bendera yang hilang fallback ke dua huruf inisial. Ke-16 preset sudah memiliki satu. |
+
+Menghapus salah satu file ini tidak menonaktifkan bahasa: file adalah sumber
+seed/katalog/metadata, sedangkan locale yang didukung berasal dari DB. Untuk
+memensiunkan bahasa dari install yang sudah jalan, nonaktifkan atau hapus baris
+`languages`-nya (Settings → Languages) dan reset nilai `users.lang` yang
+terkena; menghapus file hanya mencegah konten itu diimpor ulang atau direset.
+Sebaliknya, menambah file saja tidak mengaktifkan bahasa — baris DB plus
+`php artisan locale:sync {code}` tetap diperlukan.
 
 ## Adapter (tanpa import locale saat runtime)
 
