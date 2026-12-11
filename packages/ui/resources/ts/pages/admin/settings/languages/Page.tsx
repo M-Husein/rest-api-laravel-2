@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Avatar, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Switch, Table, Tag, message } from "antd";
+import { Avatar, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Switch, Tag } from "antd";
 import { CanAccess, useCreate, useCustomMutation, useDelete, useList, useUpdate } from "@refinedev/core";
-import { TranslationOutlined } from '@ant-design/icons';
+import { CheckOutlined, CloseOutlined, TranslationOutlined } from '@ant-design/icons';
 import { useTable } from "@/utils/core";
+import { Table } from '@/components/table/Table';
 import { Header } from '@/components/table/Header';
 import { Unauthorized } from '@/components/Unauthorized';
 
@@ -41,8 +42,8 @@ const RESOURCE = 'admin/languages';
 export default function Page() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<LanguageRow | null>(null);
+  const [togglingCode, setTogglingCode] = useState<string | null>(null);
   const [form] = Form.useForm();
-  const [messageApi, messageHolder] = message.useMessage();
 
   const { tableProps, tableQuery } = useTable<LanguageRow>({
     resource: RESOURCE,
@@ -102,34 +103,22 @@ export default function Page() {
           { resource: RESOURCE, id: editing.code, values: body },
           {
             onSuccess: () => {
-              messageApi.success(`Language [${editing.code}] updated`);
               setModalOpen(false);
               reload();
             },
-            onError: (e: any) => messageApi.error(e?.message || 'Update failed'),
           }
         );
       } else {
         createLang(
           { resource: RESOURCE, values },
           {
-            onSuccess: (res: any) => {
-              messageApi.success(res?.message || `Language [${values.code}] added`);
+            onSuccess: () => {
               runCustom(
-                { url: `${RESOURCE}/${values.code}/sync`, method: 'post', values: {} },
-                {
-                  onSuccess: (syncRes: any) => {
-                    const n = syncRes?.data?.imported ?? syncRes?.imported;
-                    if (typeof n === 'number') {
-                      messageApi.info(`Imported ${n} translation lines (missing strings fall back to English)`);
-                    }
-                  },
-                }
+                { url: `${RESOURCE}/${values.code}/sync`, method: 'post', values: {} }
               );
               setModalOpen(false);
               reload();
             },
-            onError: (e: any) => messageApi.error(e?.message || 'Save failed'),
           }
         );
       }
@@ -138,54 +127,47 @@ export default function Page() {
     }
   };
 
-  const toggleActive = (row: LanguageRow, active: boolean) => {
-    updateLang(
-      { resource: RESOURCE, id: row.code, values: { is_active: active } },
-      {
-        onSuccess: () => {
-          messageApi.success(`Language [${row.code}] ${active ? 'activated' : 'deactivated'}`);
-          reload();
-        },
-        onError: (e: any) => messageApi.error(e?.message || 'Update failed'),
-      }
-    );
-  };
+  const toggleActive = (row: LanguageRow, active: boolean) =>
+    new Promise<void>((resolve) => {
+      setTogglingCode(row.code);
+      updateLang(
+        { resource: RESOURCE, id: row.code, values: { is_active: active } },
+        {
+          onSuccess: () => {
+            reload();
+            setTogglingCode(null);
+            resolve();
+          },
+          onError: () => {
+            setTogglingCode(null);
+            resolve();
+          },
+        }
+      );
+    });
 
   const setDefault = (row: LanguageRow) => {
     runCustom(
       { url: `${RESOURCE}/${row.code}/default`, method: 'post', values: {} },
       {
-        onSuccess: (res: any) => {
-          messageApi.success(res?.message || `Default set to [${row.code}]`);
+        onSuccess: () => {
           reload();
         },
-        onError: (e: any) => messageApi.error(e?.message || 'Update failed'),
       }
     );
   };
 
   const syncNow = (row: LanguageRow) => {
-    runCustom(
-      { url: `${RESOURCE}/${row.code}/sync`, method: 'post', values: {} },
-      {
-        onSuccess: (res: any) => {
-          const n = res?.data?.imported ?? res?.imported ?? 0;
-          messageApi.success(`Synced ${n} lines for [${row.code}]`);
-        },
-        onError: (e: any) => messageApi.error(e?.message || 'Sync failed'),
-      }
-    );
+    runCustom({ url: `${RESOURCE}/${row.code}/sync`, method: 'post', values: {} });
   };
 
   const remove = (row: LanguageRow) => {
     deleteLang(
       { resource: RESOURCE, id: row.code },
       {
-        onSuccess: (res: any) => {
-          messageApi.success(res?.message || `Language [${row.code}] deleted`);
+        onSuccess: () => {
           reload();
         },
-        onError: (e: any) => messageApi.error(e?.message || e?.response?.message || 'Delete failed'),
       }
     );
   };
@@ -217,7 +199,20 @@ export default function Page() {
       key: 'is_active',
       render: (v: boolean, row: LanguageRow) => (
         <CanAccess resource="languages" action="edit" fallback={<Tag color={v ? 'green' : 'default'}>{v ? 'yes' : 'no'}</Tag>}>
-          <Switch checked={v} onChange={(checked) => toggleActive(row, checked)} />
+          <Popconfirm
+            title={v ? `Deactivate [${row.code}]?` : `Activate [${row.code}]?`}
+            okText="Yes"
+            cancelText="No"
+            okButtonProps={{ icon: <CheckOutlined />, loading: togglingCode === row.code }}
+            cancelButtonProps={{ icon: <CloseOutlined />, disabled: togglingCode === row.code }}
+            onConfirm={() => toggleActive(row, !v)}
+          >
+            <Switch
+              checked={v}
+              loading={togglingCode === row.code}
+              disabled={togglingCode === row.code}
+            />
+          </Popconfirm>
         </CanAccess>
       ),
     },
@@ -225,7 +220,7 @@ export default function Page() {
     {
       title: 'Actions',
       key: 'actions',
-      render: (_: any, row: LanguageRow) => (
+      render: (_x: any, row: LanguageRow) => (
         <span className="inline-flex gap-1">
           <CanAccess resource="languages" action="edit">
             <Button size="small" onClick={() => openEdit(row)}>Edit</Button>
@@ -254,27 +249,27 @@ export default function Page() {
 
   return (
     <CanAccess resource="languages" action="list" fallback={<Unauthorized />}>
-      {messageHolder}
-      <Header
-        title="Languages"
-        content={
-          <CanAccess resource="languages" action="create">
-            <Button type="primary" icon={<TranslationOutlined />} onClick={openAdd}>
-              Add language
-            </Button>
-          </CanAccess>
-        }
-      />
       <Table
         {...tableProps}
         rowKey="code"
         columns={columns as any}
-        pagination={false}
+        // pagination={false}
+        title={() => (
+          <Header
+            title="Languages"
+            content={
+              <CanAccess resource="languages" action="create">
+                <Button type="primary" icon={<TranslationOutlined />} onClick={openAdd}>
+                  Add language
+                </Button>
+              </CanAccess>
+            }
+          />
+        )}
       />
+
       <Modal
-        style={{
-          top: 9
-        }}
+        style={{ top: 9 }}
         title={editing ? `Edit language [${editing.code}]` : 'Add language'}
         open={modalOpen}
         onOk={submit}

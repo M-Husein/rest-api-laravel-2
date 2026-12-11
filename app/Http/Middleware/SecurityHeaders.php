@@ -20,7 +20,7 @@ class SecurityHeaders{
 
     $heads = [
       'Cross-Origin-Opener-Policy' => 'same-origin-allow-popups',
-      'Permissions-Policy' => 'usb=(), browsing-topics=(), accelerometer=(), gyroscope=(), magnetometer=(), midi=()',
+      'Permissions-Policy' => 'usb=(), accelerometer=(), gyroscope=(), magnetometer=(), midi=()',
       'Referrer-Policy' => 'strict-origin-when-cross-origin',
       'Vary' => 'Accept-Encoding',
       'X-Frame-Options' => 'SAMEORIGIN',
