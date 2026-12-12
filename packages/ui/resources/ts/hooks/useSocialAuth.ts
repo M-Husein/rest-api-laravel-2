@@ -40,7 +40,7 @@ export const useSocialAuth = (options: UseSocialAuthOptions = {}) => {
         fetchOptions
       ).json();
 
-      if(!response?.success){
+      if(!response?.data){
         setPopupOpen(null);
         return;
       }
@@ -73,7 +73,7 @@ export const useSocialAuth = (options: UseSocialAuthOptions = {}) => {
           }).json();
 
           // Synchronize Refine's expected sessionStorage payload
-          if (response?.success && response?.data) {
+          if (response?.data) {
             updateUser({ 
               ...response.data, 
               avatar: getAvatarUrl(response.data.avatar),

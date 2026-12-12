@@ -48,7 +48,7 @@ class RegisterController extends Controller{
 
     // Fire registered event to send verification email (requires implements MustVerifyEmail)
     event(new Registered($user));
-    return jsonSuccess($user);
+    return jsonSuccess($user, '', 201);
 
     // // Mobile — return token if device_name provided
     // if($request->filled('device_name')){

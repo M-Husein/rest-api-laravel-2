@@ -16,6 +16,7 @@ export const RESOURCE_PERMISSIONS: Record<string, string | null> = {
   app: 'admin.access',
   settings: null,
   languages: 'languages.view',
+  'page-translations': 'languages.view',
   devs: 'admin.access',
   currency: 'admin.access',
   country: 'admin.access',
@@ -66,6 +67,14 @@ export const ACTION_PERMISSIONS: Record<string, Record<string, string>> = {
     list: 'admin.access',
   },
   languages: {
+    list: 'languages.view',
+    show: 'languages.view',
+    create: 'languages.manage',
+    edit: 'languages.manage',
+    update: 'languages.manage',
+    delete: 'languages.manage',
+  },
+  'page-translations': {
     list: 'languages.view',
     show: 'languages.view',
     create: 'languages.manage',

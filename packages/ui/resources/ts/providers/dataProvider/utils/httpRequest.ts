@@ -14,6 +14,18 @@ export const retryOnServerErrors: any = {
   statusCodes: [408, 429, 500, 502, 503, 504],
 };
 
+/**
+ * Read a JSON body from a ky request, tolerating 204 No Content responses
+ * (ky's `.json()` throws on an empty body). Returns null for 204/empty.
+ * Non-2xx responses still throw via the beforeError hook above.
+ */
+export const readJson = async (promise: Promise<Response>): Promise<any> => {
+  const response = await promise;
+  if (response.status === 204) return null;
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
+};
+
 export const refreshCsrfToken = async (): Promise<void> => {
   await ky.get('/sanctum/csrf-cookie', {
     credentials: 'include',
@@ -83,7 +95,8 @@ export const api = ky.create({
           if (response.headers.get('content-type')?.includes('application/json')) {
             // Ky v2 might have already parsed the body into error.data
             const body: any = error.data ?? await response.json();
-            error.message = body.message ?? response.statusText;
+            // API error contract: { error: { code, message, details? } }
+            error.message = body.error?.message ?? body.message ?? response.statusText;
             // @ts-expect-error - ky HTTPError typed without these; assigned for downstream consumers
             error.status = response.status;
             // @ts-expect-error - ky HTTPError typed without these; assigned for downstream consumers

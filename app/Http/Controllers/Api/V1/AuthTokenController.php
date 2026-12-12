@@ -65,6 +65,6 @@ class AuthTokenController extends Controller{
    */
   public function logout(Request $request){
     $request->user()->currentAccessToken()->delete();
-    return jsonSuccess();
+    return response()->noContent();
   }
 }

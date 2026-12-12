@@ -1,6 +1,7 @@
 <?php
 namespace App\Providers;
 
+use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\{RateLimiter,Event,Gate};

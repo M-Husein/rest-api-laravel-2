@@ -27,12 +27,13 @@ Node.js (Express/NestJS), Bun (ElysiaJS), and Python.
 | 1 | [Getting Started](Getting-Started) | Requirements, installation, first run |
 | 2 | [Presets](Presets) | Preset contract and use cases |
 | 3 | [Architecture](Architecture) | Core, UI, locale-switcher, SEO boundaries |
-| 4 | [Feature Management](Feature-Management) | Install, remove, dry-run, safety |
-| 5 | [UI](UI) | Bundled React/Ant Design app and build |
-| 6 | [Internationalization](Internationalization) | Locale backend and UI strategies |
-| 7 | [SEO](SEO) | Public shell, metadata, page translations |
-| 8 | [Language Ports](Language-Ports) | Cross-language contract and roadmap |
-| 9 | [Contributing](Contributing) | Development workflow and tests |
+| 4 | [API Responses](API-Responses) | Response contract, computed fields, porting notes |
+| 5 | [Feature Management](Feature-Management) | Install, remove, dry-run, safety |
+| 6 | [UI](UI) | Bundled React/Ant Design app and build |
+| 7 | [Internationalization](Internationalization) | Locale backend and UI strategies |
+| 8 | [SEO](SEO) | Public shell, metadata, page translations |
+| 9 | [Language Ports](Language-Ports) | Cross-language contract and roadmap |
+| 10 | [Contributing](Contributing) | Development workflow and tests |
 
 ## Goals
 

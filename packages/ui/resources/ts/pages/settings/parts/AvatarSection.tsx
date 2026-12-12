@@ -63,24 +63,21 @@ export const AvatarSection = ({ identity, refetch }: any) => {
         body: formData
       }).json();
 
-      if(response?.success){
-        onSuccess?.(response);
+      // Non-2xx responses throw via the ky beforeError hook (caught below).
+      onSuccess?.(response);
 
-        // // Set new avatar directly from response — no need to wait for refetch
-        // const newAvatar = response?.data?.avatar;
-        // if(newAvatar){
-        //   setFileList([makeFileItem(newAvatar)]);
-        // }
+      // // Set new avatar directly from response — no need to wait for refetch
+      // const newAvatar = response?.data?.avatar;
+      // if(newAvatar){
+      //   setFileList([makeFileItem(newAvatar)]);
+      // }
 
-        open?.({ type: 'success', message: response.message || 'Avatar updated.' });
-        invalidate({ resource: 'me', invalidates: ['detail'] });
-        updateUser({ 
-          avatar: response.data?.avatar || response.data || URL.createObjectURL(file as Blob)
-        });
-        refetch();
-      }else{
-        throw new Error(response?.message || 'Upload failed.');
-      }
+      open?.({ type: 'success', message: response?.message || 'Avatar updated.' });
+      invalidate({ resource: 'me', invalidates: ['detail'] });
+      updateUser({
+        avatar: response.data?.avatar || response.data || URL.createObjectURL(file as Blob)
+      });
+      refetch();
     }catch(err: any){
       onError?.(err);
       open?.({ type: 'error', message: err?.message || 'Failed to upload avatar.' });

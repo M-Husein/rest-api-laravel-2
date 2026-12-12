@@ -66,6 +66,15 @@ export const adminRoutes: any[] = [
               },
             ],
           },
+          {
+            path: "page-translations",
+            children: [
+              {
+                index: true,
+                element: lazyComponent(lazy(() => import('@/pages/admin/settings/page-translations/Page')))
+              },
+            ],
+          },
         ],
       },
     ]

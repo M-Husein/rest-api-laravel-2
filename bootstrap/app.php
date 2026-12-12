@@ -9,6 +9,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Spatie\Permission\Middleware\{RoleMiddleware,PermissionMiddleware,RoleOrPermissionMiddleware};
 use NielsNumbers\LaravelLocalizer\Middleware\{SetLocale,RedirectLocale};
 use App\Http\Middleware\{EnsureRbac,SecurityHeaders,SecureApiHeaders};
@@ -57,7 +58,8 @@ return Application::configure(basePath:dirname(__DIR__))
       fn(Request $request) => $request->is('api/*') || $request->expectsJson()
     );
 
-    // Custom API exception handler
+    // Custom API exception handler — contract: { error: { code, message, details? } }
+    // `code` is derived from the HTTP status (apiErrorCode in helpers.php).
     $exceptions->render(function(Throwable $e, Request $request){
       if($request->expectsJson() || $request->is('api/*')){
         $statusCode = 500;
@@ -69,7 +71,7 @@ return Application::configure(basePath:dirname(__DIR__))
           $msgKey = 'validation.failed';
           $errors = $e->errors();
         }
-        elseif($e instanceof NotFoundHttpException){
+        elseif($e instanceof NotFoundHttpException || $e instanceof ModelNotFoundException){
           $statusCode = 404;
           $msgKey = 'error.404';
         }
@@ -92,15 +94,15 @@ return Application::configure(basePath:dirname(__DIR__))
 
         $message = __($msgKey);
         if($message === $msgKey){
-          $defaultMessages = [
-            401 => 'Unauthenticated',
-            403 => 'Forbidden',
-            404 => 'Not Found',
-            422 => 'Validation failed',
-            429 => 'Too many requests',
-            500 => 'Server error occurred'
-          ];
-          $message = $defaultMessages[$statusCode] ?? 'An error occurred';
+          // Fall back to the localized HTTP status text (lang/*/http-statuses.php)
+          $statusText = __("http-statuses.{$statusCode}");
+          $message = $statusText !== "http-statuses.{$statusCode}"
+            ? $statusText
+            : ($statusCode >= 500 ? 'Server error occurred' : 'An error occurred');
+        }
+        // Preserve explicit messages from abort($status, '...') calls
+        if($e instanceof HttpException && $e->getMessage() !== ''){
+          $message = $e->getMessage();
         }
         if(config('app.debug') && $statusCode >= 500){
           $errors = [

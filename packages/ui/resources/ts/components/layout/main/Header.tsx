@@ -21,7 +21,7 @@ export const Header = ({
 
   const renderInfo = () => {
     const datas = data?.data;
-    if(data?.success && datas){
+    if(datas){
       const { start_datetime, end_datetime, meal_period } = datas;
       const startDate = start_datetime ? dayjs(start_datetime) : !1;
       return (

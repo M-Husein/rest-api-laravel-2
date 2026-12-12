@@ -1,10 +1,10 @@
 import { httpRequest } from '@/providers/dataProvider';
 import type { AccessPayload } from './types';
 
+// Success contract: { data: T, message?: string }
 interface ApiResponse<T> {
-  success: boolean;
-  message: string;
   data: T | null;
+  message?: string;
 }
 
 let cachedAccess: AccessPayload | null = null;
@@ -36,7 +36,7 @@ export const getAccess = async (force = false): Promise<AccessPayload> => {
     const response = await httpRequest.get('me/access');
     const json = await response.json<ApiResponse<AccessPayload>>();
 
-    if (!json?.success || !json.data) {
+    if (!json?.data) {
       throw new Error('Unable to load RBAC access payload.');
     }
 

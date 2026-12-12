@@ -38,9 +38,9 @@ Offset/page-based (cocok untuk tabel admin dengan nomor halaman):
   ],
   "meta": {
     "page": 1,
-    "per_page": 20,
+    "perPage": 20,
     "total": 134,
-    "total_pages": 7
+    "totalPages": 7
   },
   "links": {
     "next": "/users?page=2",
@@ -49,17 +49,17 @@ Offset/page-based (cocok untuk tabel admin dengan nomor halaman):
 }
 ```
 
-> Saya masih ragu dengan `per_page` atau `size`, menurut anda lebih baik yang mana?
-  Dan Saya juga ingin data dari database sesuai/serupa dengan column/field di table dengan format snake_case, untuk data hasil generate atau buatan Backend seperti `page`, `per_page` Saya mau dengan format camelCase, contoh `per_page` diubah jadi `perPage`, gimana menurut anda?
+> **Keputusan implementasi:** field data resource tetap snake_case sesuai kolom database, sedangkan field hasil generate backend di `meta`/`links` memakai **camelCase** (`perPage`, `totalPages`, `nextCursor`, `hasMore`). Ini konsisten dengan query param yang sudah ada (`?perPage=`) dan frontend, sehingga tidak perlu mengubah keduanya.
+
 
 Cursor-based (cocok untuk infinite scroll/lazy loading):
 ```json
 {
   "data": [ ... ],
   "meta": {
-    "next_cursor": "eyJpZCI6MjB9",
-    "has_more": true,
-    "per_page": 20
+    "nextCursor": "eyJpZCI6MjB9",
+    "hasMore": true,
+    "perPage": 20
   }
 }
 ```
@@ -276,4 +276,44 @@ Jangan buat client menunggu satu request panjang sampai timeout:
 - **Laravel API Resources** secara default sudah membungkus response dalam `data`, dan untuk paginasi otomatis menambahkan `links` dan `meta`. Jadi struktur rekomendasi di atas hampir gratis di Laravel.
 - Refine.js dengan data provider custom akan lebih mudah kalau bentuk response konsisten (`data` + `meta.total`). Tinggal petakan `meta.total` ke `total` yang diharapkan Refine, tanpa logika khusus per endpoint.
 - Buat satu **exception handler terpusat** (di Laravel: `bootstrap/app.php` atau `Handler`) supaya semua error otomatis berformat `error.code/message/details`, sehingga tidak perlu menulis format error manual di tiap controller.
+
+---
+
+## Implementasi di repo ini
+
+Sudah diterapkan melalui helper terpusat `app/Globals/helpers.php` (`jsonSuccess`, `jsonError`, `jsonPaginated`, `jsonLazy`) dan exception handler di `bootstrap/app.php`. Kontrak yang berlaku:
+
+| Aspek | Format lama | Format sekarang |
+|---|---|---|
+| Sukses | `{success, message, data}` (`message` selalu ada, sering kosong) | `{data}` — `message` hanya bila diisi |
+| Error | `{success: false, message, errors}` | `{error: {code, message, details?}}`, `details` = list `[{field, message}]` |
+| Pagination offset | `meta: {page, perPage, total, lastPage}`, tanpa links | `meta: {page, perPage, total, totalPages}` + `links: {next, prev}` |
+| Pagination cursor/lazy | `meta: {nextCursor, previousCursor}` / `{more}` | `meta: {nextCursor, hasMore, perPage}` |
+| Create sukses | 200 | **201** |
+| Delete/logout sukses | 200 + `data: null` | **204 No Content** (tanpa body) |
+
+`code` error diturunkan dari status code (`apiErrorCode()` di helpers): `BAD_REQUEST` (400), `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404, termasuk model tidak ditemukan), `CONFLICT` (409), `VALIDATION_ERROR` (422), `TOO_MANY_REQUESTS` (429), `INTERNAL_SERVER_ERROR` (500). Controller boleh memberikan `code` yang lebih spesifik lewat argumen `errorCode:` pada `jsonError()` (mis. `INVALID_CREDENTIALS`, `UNSUPPORTED_PROVIDER`, `DUPLICATE_PAGE_TRANSLATION`).
+
+Catatan untuk client (Refine.js di `packages/ui`): sukses dibaca dari status HTTP 2xx, bukan dari field `success`. Pesan error diambil dari `error.message` (dan `error.code` bila perlu percabangan logika). Response 204 ditangani helper `readJson()` di `providers/dataProvider/utils/httpRequest.ts` karena `response.json()` akan gagal pada body kosong.
+
+Perubahan ini bersifat **breaking** untuk client lama yang membaca `success`/`errors`/`lastPage`/`meta.more`.
+
+---
+
+## Pola global untuk computed/custom field (Resource + QueryBuilder)
+
+Kasus nyata: kolom `hasPassword` di tabel `/app/settings/users` selalu `false`. Penyebabnya bukan sekadar "tidak pakai Resource", melainkan rantai: accessor `User::getHasPasswordAttribute()` butuh kolom `password`, sedangkan `UserController::index()` menyempitkan `SELECT` (tanpa `password`) — dan `?select=` dari frontend mempersempitnya lagi. Resource saja tidak menyembuhkan: Resource yang membaca `$this->password` akan tetap `false` kalau kolomnya tidak di-select.
+
+Aturan baku yang berlaku untuk **semua** endpoint:
+
+1. **Computed field wajib mendeklarasikan dependensinya** di Resource (`app/Http/Resources/Api/V1/BaseApiResource.php`):
+   - `requiredColumns()` — kolom real yang selalu di-select (mis. `pending_email`),
+   - `requiredSelectSubs()` — `[alias => ekspresi SQL]` yang dihitung di DB (mis. `has_password => CASE WHEN password IS NOT NULL ...`), disukai daripada me-load kolom sensitif (hash tidak pernah masuk memori PHP, tidak bisa bocor lewat `$hidden`),
+   - `requiredRelations()` — relasi yang selalu di-eager-load (mis. `roles`), dibaca via `whenLoaded()` agar tidak N+1.
+2. **Controller menerapkan kontrak** lewat `QueryBuilder::...->withRequired(UserResource::class)`. `?select=` dari frontend hanya boleh menyempitkan kolom *display*; kolom/relasi required selalu digabung kembali — di semua execution path (`get/first/paginate/simplePaginate/cursorPaginate`).
+3. **`$appends` model tidak dipakai untuk list.** Resource mendefinisikan field eksplisit (`UserResource` untuk list+detail; field detail ekstra hanya disertakan bila query memuatnya).
+4. **Jebakan nama (wajib diingat):** Eloquent memetakan key `has_password` ke mutator `getHasPasswordAttribute()` (kolisi StudlyCase dengan accessor legacy). Jadi di Resource, nilai subselect **harus dibaca dari `$this->resource->getAttributes()` langsung**, bukan `getAttribute()`/`$this->has_password` — kalau tidak, accessor lama yang membaca kolom tak-ter-select akan membajak nilainya dan mengembalikan `false` selamanya.
+5. **Helper pagination mendukung Resource:** `jsonPaginated()`/`jsonLazy()` menerima argumen `data:` berisi item hasil `Resource::collection(...)->resolve($request)`, sedangkan `meta`/`links` tetap dibangun dari paginator.
+
+Contoh penerapan: `UserResource` + `UserController::index/show/store/update`. Test template: `tests/Feature/UserComputedFieldTest.php` — mengunci bahwa computed field benar di bawah `?select=` tersempit sekalipun, di semua mode (`table`/`lazy`/detail), dan kolom sensitif (`password`, `remember_token`, alias `has_password`) tidak bocor. Endpoint baru yang menambah custom field wajib mengikuti pola + test yang sama.
 

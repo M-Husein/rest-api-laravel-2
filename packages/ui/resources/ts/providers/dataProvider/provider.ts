@@ -1,7 +1,7 @@
 import { DataProvider } from "@refinedev/core";
 // import { httpRequest, generateSort, generateFilter } from "./utils";
 import { KyInstance } from "ky";
-import { httpRequest } from "./utils/httpRequest";
+import { httpRequest, readJson } from "./utils/httpRequest";
 import { featureApi } from '@/core/feature';
 
 // For support response type
@@ -104,26 +104,26 @@ const parseApiResponse = (
   response: any,
   paginationOff: boolean
 ) => {
-  if(!response?.success){
+  // Success is determined by the HTTP status (ky throws on non-2xx via the
+  // beforeError hook). This guard only covers a 2xx body carrying an error.
+  if(response?.error){
     throw new CustomError(
       "ApiError",
-      response?.message || featureApi.translate("error.unspecific"),
+      response.error.message || featureApi.translate("error.unspecific"),
       response
     );
   }
 
   if(paginationOff){
-    return response;
+    return response ?? { data: null };
   }
 
-  const data = response.data ?? [];
-
-  // console.log('response:', response);
+  const data = response?.data ?? [];
 
   return {
     ...response,
     data,
-    total: response.meta.total ?? data.length ?? 0,
+    total: response?.meta?.total ?? data.length ?? 0,
   };
 };
 
@@ -173,13 +173,13 @@ export const dataProvider = (
   //     )
   //     .json();
       
-  //     if(response?.success){
+  //     if(!response?.error){
   //       return response;
   //     }
 
   //     throw new CustomError(
   //       'ReadError', 
-  //       response?.message || featureApi.translate('error.unspecific'), 
+  //       response?.error?.message || featureApi.translate('error.unspecific'),
   //       response
   //     );
   //   } catch(err){
@@ -206,39 +206,15 @@ export const dataProvider = (
 
     // console.log('create response:', response);
 
-    if(response?.success){
-      return response;
-      
-      /**
-       * @DEV : Not work...!!!
-       * How Refine Actually Works
-       * dataProvider.create()  →  returns { data }  →  Refine ignores successNotification here
-       * useCreate({ successNotification })          →  Refine reads successNotification HERE only
-       */
-      // if(response.message){
-      //   response.successNotification = {
-      //     type: "success",
-      //     message: response.message
-      //   };
-      // }
-      // return response;
+    if(response?.error){
+      throw new CustomError(
+        'CreateError',
+        response.error.message || featureApi.translate('error.unspecific'),
+        response
+      );
     }
 
-    /**
-     * For Support response type
-     */
-    // if(
-    //   response?.success || 
-    //   (responseType === 'blob' && response instanceof Blob)
-    // ){
-    //   return response;
-    // }
-
-    throw new CustomError(
-      'CreateError', 
-      response?.message || featureApi.translate('error.unspecific'), 
-      response
-    );
+    return response ?? { data: null };
     // Error normalization (disabled — errors propagate unchanged):
     // throw {
     //   message: err?.message || featureApi.translate('error.unspecific'),
@@ -264,15 +240,15 @@ export const dataProvider = (
 
     // console.log('update response:', response);
 
-    if(response?.success){
-      return response;
+    if(response?.error){
+      throw new CustomError(
+        'UpdateError',
+        response.error.message || featureApi.translate('error.unspecific'),
+        response
+      );
     }
-    
-    throw new CustomError(
-      'UpdateError', 
-      response?.message || featureApi.translate('error.unspecific'), 
-      response
-    );
+
+    return response ?? { data: null };
   },
 
   getOne: async ({ 
@@ -289,15 +265,15 @@ export const dataProvider = (
       }
     ).json();
 
-    if(response?.success){
-      return response;
+    if(response?.error){
+      throw new CustomError(
+        'ReadError',
+        response.error.message || featureApi.translate('error.unspecific'),
+        response
+      );
     }
-    
-    throw new CustomError(
-      'ReadError', 
-      response?.message || featureApi.translate('error.unspecific'), 
-      response
-    );
+
+    return response ?? { data: null };
   },
   
   deleteOne: async ({ 
@@ -306,24 +282,25 @@ export const dataProvider = (
     variables, 
     meta: { method, ...requestOptions } = {}
   }) => {
-    const response: any = await httpClient(
+    // Deletes return 204 No Content — readJson tolerates the empty body.
+    const response: any = await readJson(httpClient(
       resource + "/" + id,
       {
         ...requestOptions,
         method: (method as MethodTypesWithBody) ?? "delete",
         json: variables,
       }
-    ).json();
+    ));
 
-    if(response?.success){
-      return response;
+    if(response?.error){
+      throw new CustomError(
+        'DeleteError',
+        response.error.message || featureApi.translate('error.unspecific'),
+        response
+      );
     }
-    
-    throw new CustomError(
-      'DeleteError', 
-      response?.message || featureApi.translate('error.unspecific'), 
-      response
-    );
+
+    return response ?? { data: { id } };
   },
 
   deleteMany: async ({ 
@@ -332,24 +309,25 @@ export const dataProvider = (
     meta: { method, ...requestOptions } = {}
     // variables
   }) => {
-    const response: any = await httpClient(
-      resource, 
-      { 
+    // Deletes return 204 No Content — readJson tolerates the empty body.
+    const response: any = await readJson(httpClient(
+      resource,
+      {
         ...requestOptions,
         method: (method as MethodTypesWithBody) ?? "delete",
         json: { ids },
-      }, // , variables
-    ).json();
+      },
+    ));
 
-    if(response?.success){
-      return response;
+    if(response?.error){
+      throw new CustomError(
+        'DeleteManyError',
+        response.error.message || featureApi.translate('error.unspecific'),
+        response
+      );
     }
-    
-    throw new CustomError(
-      'DeleteManyError', 
-      response?.message || featureApi.translate('error.unspecific'), 
-      response
-    );
+
+    return response ?? { data: ids };
   },
 
   getApiUrl: () => apiUrl,
@@ -371,7 +349,8 @@ export const dataProvider = (
       ...requestOptions
     } = {},
   }) => {
-    const response: any = await httpRequest(url, {
+    // Custom calls may hit 204 endpoints (e.g. avatar delete) — use readJson.
+    const response: any = await readJson(httpRequest(url, {
       method: (method as MethodCommons) ?? "get",
       headers,
       json: payload,
@@ -383,10 +362,10 @@ export const dataProvider = (
         sorters,
         searchParams,
         q,
-        select, 
+        select,
         mode
       ),
-    }).json();
+    }));
 
     return parseApiResponse(response, pagination?.mode === "off");
   },

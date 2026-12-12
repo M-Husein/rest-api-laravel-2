@@ -121,7 +121,6 @@ class RbacTest extends TestCase
             $this->getJson('/api/v1/me/access')
                 ->assertOk()
                 ->assertJson([
-                    'success' => true,
                     'data' => [
                         'preset' => RbacPreset::ADVANCED,
                         'ui_mode' => RbacUiMode::SERVER,
@@ -146,7 +145,7 @@ class RbacTest extends TestCase
                 'resource' => 'users',
                 'action' => 'delete',
                 'id' => $target->id,
-            ])->assertOk()->assertJson(['success' => true, 'data' => ['can' => true]]);
+            ])->assertOk()->assertJson(['data' => ['can' => true]]);
         });
     }
 
@@ -165,7 +164,7 @@ class RbacTest extends TestCase
                 'resource' => 'users',
                 'action' => 'delete',
                 'id' => $target->id,
-            ])->assertOk()->assertJson(['success' => true, 'data' => ['can' => false]]);
+            ])->assertOk()->assertJson(['data' => ['can' => false]]);
         });
     }
 
@@ -184,7 +183,7 @@ class RbacTest extends TestCase
                 'resource' => 'login-histories',
                 'action' => 'show',
                 'id' => $foreign->id,
-            ])->assertOk()->assertJson(['success' => true, 'data' => ['can' => false]]);
+            ])->assertOk()->assertJson(['data' => ['can' => false]]);
         });
     }
 
@@ -198,7 +197,7 @@ class RbacTest extends TestCase
                 'resource' => 'users',
                 'action' => 'delete',
                 'id' => $user->id,
-            ])->assertOk()->assertJson(['success' => true, 'data' => ['can' => true]]);
+            ])->assertOk()->assertJson(['data' => ['can' => true]]);
         });
     }
 
@@ -291,7 +290,7 @@ class RbacTest extends TestCase
             Sanctum::actingAs($admin);
 
             $this->deleteJson('/api/v1/users/'.$admin->id)->assertForbidden();
-            $this->deleteJson('/api/v1/users/delete', ['ids' => [$target->id]])->assertOk();
+            $this->deleteJson('/api/v1/users/delete', ['ids' => [$target->id]])->assertNoContent();
             $this->deleteJson('/api/v1/users/delete', ['ids' => [$admin->id]])->assertForbidden();
             $this->assertSoftDeleted('users', ['id' => $target->id]);
         });

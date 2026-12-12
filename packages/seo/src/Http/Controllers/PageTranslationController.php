@@ -3,6 +3,7 @@ namespace Programmeria\Seo\Http\Controllers;
 
 use Illuminate\Routing\Controller;
 use Programmeria\Seo\Models\PageTranslation;
+use Programmeria\Seo\Support\PageTranslationFileSync;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Database\QueryException;
@@ -23,7 +24,7 @@ class PageTranslationController extends Controller{
     }
 
     $translations = $query->paginate($request->query('perPage', 10));
-    return jsonSuccess($translations);
+    return jsonPaginated($translations);
   }
 
   /**
@@ -31,8 +32,10 @@ class PageTranslationController extends Controller{
    */
   public function store(Request $request){
     $validated = $request->validate([
-      'name' => 'required|string|max:50',
-      'lang' => 'required|string|size:2',
+      // Restricted charset: `name` maps to lang/custom/page/{lang}/{name}.json
+      // (see PageTranslationFileSync) — no dots/slashes, no traversal.
+      'name' => ['required','string','max:50','regex:/^[a-z0-9-]+$/'],
+      'lang' => ['required','string','size:2',Rule::in(config('localizer.supported_locales', []))],
       'text' => 'required|array'
       // 'is_system' => 'sometimes|boolean'
     ]);
@@ -45,12 +48,22 @@ class PageTranslationController extends Controller{
 
     if($exists){
       // "Translation for page name '{$validated['name']}' and language '{$validated['lang']}' already exists."
-      return jsonError(__('Duplicate', ['name' => 'name & lang']), 409);
+      return jsonError(__('Duplicate', ['name' => 'name & lang']), 409, errorCode: 'DUPLICATE_PAGE_TRANSLATION');
     }
 
     try {
       $translation = PageTranslation::create($validated);
-      return jsonSuccess($translation); // , 'Page translation created successfully', 201
+      try {
+        // Dual-write: the JSON file is the versionable source of truth, so a
+        // page created via the Admin UI needs no manual re-seed afterwards.
+        PageTranslationFileSync::sync($validated['lang'], $validated['name'], $translation->text);
+      } catch (\Throwable $fileError){
+        report($fileError);
+        // Compensate: don't leave a DB row without its file.
+        $translation->delete();
+        return jsonError('Page translation could not be saved to file. Please retry.', 500, errorCode: 'PAGE_FILE_SYNC_FAILED');
+      }
+      return jsonSuccess($translation, '', 201);
     } catch (QueryException $e){
       // Get the underlying PDOException to access errorInfo
       /** @var \Throwable $e */ // This helps static analysis
@@ -58,7 +71,7 @@ class PageTranslationController extends Controller{
       // MySQL duplicate entry error code is 1062
       if($pdoException && $pdoException->errorInfo[1] == 1062){
         // 'Duplicate entry: name + lang already exists.' (database constraint)
-        return jsonError(__('Duplicate', ['name' => 'name & lang']), 409);
+        return jsonError(__('Duplicate', ['name' => 'name & lang']), 409, errorCode: 'DUPLICATE_PAGE_TRANSLATION');
       }
       throw $e;
     }
@@ -93,6 +106,7 @@ class PageTranslationController extends Controller{
         'required',
         'string',
         'max:50',
+        'regex:/^[a-z0-9-]+$/',
         Rule::unique('page_translations', 'name')->where(function($query) use ($request, $id, $translation){
           return $query->where('lang', $request->input('lang', $translation->lang))
                         ->where('id', '<>', $id);
@@ -103,6 +117,7 @@ class PageTranslationController extends Controller{
         'required',
         'string',
         'size:2',
+        Rule::in(config('localizer.supported_locales', [])),
         Rule::unique('page_translations', 'lang')->where(function($query) use ($request, $id, $translation){
           return $query->where('name', $request->input('name', $translation->name))
                         ->where('id', '<>', $id);
@@ -124,22 +139,47 @@ class PageTranslationController extends Controller{
 
       if($exists){
         // "Another translation with page '{$newPage}' and language '{$newLang}' already exists."
-        return jsonError(__('Duplicate', ['name' => 'name & lang']), 409);
+        return jsonError(__('Duplicate', ['name' => 'name & lang']), 409, errorCode: 'DUPLICATE_PAGE_TRANSLATION');
       }
     }
 
+    $oldName = $translation->name;
+    $oldLang = $translation->lang;
+    $oldText = $translation->text;
+
     try {
       $translation->update($validated);
-      return jsonSuccess($translation); // , 'Page translation updated successfully'
     } catch (QueryException $e){
       /** @var \Throwable $e */ // This helps static analysis
       $pdoException = $e->getPrevious();
       if($pdoException && $pdoException->errorInfo[1] == 1062){
         // 'Duplicate entry: name + lang already exists.'
-        return jsonError(__('Duplicate', ['name' => 'name & lang']), 409);
+        return jsonError(__('Duplicate', ['name' => 'name & lang']), 409, errorCode: 'DUPLICATE_PAGE_TRANSLATION');
       }
       throw $e;
     }
+
+    // Dual-write the JSON file (same contract as store). On FS failure the
+    // DB row already holds the new content — restore the previous file
+    // content best-effort and report an explicit, retryable 500.
+    $fresh = $translation->fresh();
+    $renamed = $fresh->name !== $oldName || $fresh->lang !== $oldLang;
+    try {
+      PageTranslationFileSync::sync($fresh->lang, $fresh->name, $fresh->text);
+      if($renamed){
+        PageTranslationFileSync::forget($oldLang, $oldName);
+      }
+    } catch (\Throwable $fileError){
+      report($fileError);
+      try {
+        PageTranslationFileSync::sync($oldLang, $oldName, is_array($oldText) ? $oldText : []);
+        if($renamed){
+          PageTranslationFileSync::forget($fresh->lang, $fresh->name);
+        }
+      } catch (\Throwable) {}
+      return jsonError('Page updated in database, but the translation file could not be written. Please re-save.', 500, errorCode: 'PAGE_FILE_SYNC_FAILED');
+    }
+    return jsonSuccess($translation); // , 'Page translation updated successfully'
   }
 
   /**
@@ -156,11 +196,15 @@ class PageTranslationController extends Controller{
     //   return jsonError('System page translations cannot be deleted', 403);
     // }
 
-    $deleted = PageTranslation::destroy($id);
-    if(!$deleted){
+    $translation = PageTranslation::query()->find($id);
+    if(!$translation){
       return jsonError(__('http-statuses.404'), 404);
     }
-    return jsonSuccess();
+    // Dual-write: file first (idempotent), then the row. Retrying a failed
+    // delete stays safe on both sides.
+    PageTranslationFileSync::forget($translation->lang, $translation->name);
+    $translation->delete();
+    return response()->noContent();
   }
 
   /**

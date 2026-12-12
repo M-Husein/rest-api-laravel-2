@@ -33,7 +33,7 @@ class ClearCacheController extends Controller{
     }
 
     if (empty($cleared)) {
-      return jsonError('No caches were cleared due to errors.', 500); // 422
+      return jsonError('No caches were cleared due to errors.', 500, errorCode: 'CACHE_CLEAR_FAILED');
     }
 
     $user = $request->user();
@@ -44,6 +44,6 @@ class ClearCacheController extends Controller{
       'ip' => $request->ip()
     ]);
 
-    return jsonSuccess(); // $cleared, 'Selected caches cleared successfully.'
+    return jsonSuccess($cleared);
   }
 }

@@ -1,5 +1,5 @@
 import { AuthProvider } from "@refinedev/core";
-import { api, httpRequest, retryOnServerErrors } from '@/providers/dataProvider';
+import { api, httpRequest, readJson, retryOnServerErrors } from '@/providers/dataProvider';
 import { toggleLoaderApp } from '@/utils/dom';
 import { getUser, updateUser, clearUser, getAvatarUrl } from '@/utils/user';
 import { getMeta } from '@/utils/browser';
@@ -45,12 +45,12 @@ export const authProvider: AuthProvider = {
 
       // console.log('register response:', response);
 
-      if(response?.success){
+      if(!response?.error){
         return {
           success: true,
           redirectTo: "/",
           successNotification: {
-            message: response.message || featureApi.translate('notifs.checkVerificationEmail'),
+            message: response?.message || featureApi.translate('notifs.checkVerificationEmail'),
             description: featureApi.translate('notifs.registerSuccess'),
           },
           user: response.data?.user, // <- Custom
@@ -90,8 +90,8 @@ export const authProvider: AuthProvider = {
 
       // console.log('login response:', response);
 
-      if(response?.success){
-        updateUser({ 
+      if(!response?.error){
+        updateUser({
           ...response.data, 
           avatar: getAvatarUrl(response.data.avatar),
         });
@@ -159,7 +159,7 @@ export const authProvider: AuthProvider = {
       // const response: any = await httpRequest.post('logout').json();
       // console.log('response:', response);
 
-      // if(response?.success){
+      // if(!response?.error){
       //   clearUser(); // Clear data
 
       //   const bc = new BroadcastChannel(import.meta.env.VITE_BC_NAME);
@@ -181,7 +181,8 @@ export const authProvider: AuthProvider = {
       /**
        * It doesn't have to be successful
        */
-      await httpRequest.post('logout', { keepalive: true }).json();
+      // Logout returns 204 No Content — readJson tolerates the empty body.
+      await readJson(httpRequest.post('logout', { keepalive: true }));
 
       clearUser(); // Clear data
       featureApi.clearLocale(); // Reset the active locale strategy's stored value
@@ -250,15 +251,15 @@ export const authProvider: AuthProvider = {
         const response: any = await httpRequest('me', { retry: retryOnServerErrors }).json();
         // console.log('check response:', response);
 
-        if(response?.success){
-          const user = { 
-            ...response.data, 
+        if(!response?.error && response?.data){
+          const user = {
+            ...response.data,
             avatar: getAvatarUrl(response.data.avatar),
             authenticated: true
           };
 
           updateUser(user);
-          
+
           return user;
         }
 
@@ -270,7 +271,7 @@ export const authProvider: AuthProvider = {
           ...publicRedirect('/login'),
           error: {
             name: "Unauthorized",
-            message: response?.message || featureApi.translate('error.check'),
+            message: response?.error?.message || featureApi.translate('error.check'),
           },
         };
       } catch(err: any) {
@@ -340,12 +341,12 @@ export const authProvider: AuthProvider = {
       const response: any = await api.post('forgot-password', { json }).json();
       // console.log('response:', response);
 
-      if(response?.success){
+      if(!response?.error){
         return {
           success: true,
           redirectTo: "/login",
           successNotification: {
-            message: response.message || featureApi.translate('notifs.forgotPassword'),
+            message: response?.message || featureApi.translate('notifs.forgotPassword'),
             // description: 
           }
         };

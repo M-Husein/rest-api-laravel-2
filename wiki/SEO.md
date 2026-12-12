@@ -21,6 +21,25 @@ the bundled frontend entry points.
 - Public routes (home, about, articles, contact) receive meta tags and are indexable.
 - Private/admin pages are marked `noindex` and are never intended for search engines.
 
+## Managing page translations
+
+Two flows — do not mix them:
+
+1. **Initial install (once).** `lang/custom/page/{locale}/{ns}.json` files are
+   the committed source of truth; `ImportPageTranslationsSeeder` imports them
+   into the `page_translations` table.
+2. **Day-to-day (no re-seed).** New pages are created in the Admin UI
+   (`/app/settings/page-translations`, `languages.manage` permission) via
+   `POST /api/v1/admin/page-translations` (plus `PUT`/`DELETE`). The API
+   dual-writes the DB row **and** the JSON file
+   (`PageTranslationFileSync`), so the page is served immediately by
+   `GET /api/v1/locales/{lang}/page/{ns}`. Commit the generated JSON files
+   so fresh installs include them.
+
+`name` is restricted to `^[a-z0-9-]+$` (it maps to a filename) and `lang`
+must be a supported locale. The public endpoint returns `404` by design when
+a namespace has not been created yet.
+
 ## Preset
 
 SEO is included only in the `site` preset. It requires `ui`; installing `seo` without `ui`
