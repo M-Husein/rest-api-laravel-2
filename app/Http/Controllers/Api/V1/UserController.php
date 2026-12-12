@@ -2,6 +2,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\Api\V1\UserResource;
 use Illuminate\Http\Request;
 use App\Support\QueryBuilder;
 use Illuminate\Validation\Rule;
@@ -36,14 +37,31 @@ class UserController extends Controller{
       ->sort($same2)
       ->select([
         ...$same2,
-        'email_verified_at'
-      ]);
+        'email_verified_at',
+        'pending_email'
+      ])
+      // Global computed-field contract: guarantees has_password subselect,
+      // pending_email column and roles relation regardless of `?select=`.
+      ->withRequired(UserResource::class);
 
-    return match($request->query('mode','table')){
-      'all' => jsonSuccess($query->get()),
-      'lazy' => jsonLazy($query->simplePaginate()),
-      default => jsonPaginated($query->paginate())
-    };
+    $mode = $request->query('mode','table');
+    if($mode === 'all'){
+      return jsonSuccess(
+        UserResource::collection($query->get())->resolve($request)
+      );
+    }
+    if($mode === 'lazy'){
+      $paginator = $query->simplePaginate();
+      return jsonLazy(
+        $paginator,
+        data: UserResource::collection($paginator->getCollection())->resolve($request)
+      );
+    }
+    $paginator = $query->paginate();
+    return jsonPaginated(
+      $paginator,
+      data: UserResource::collection($paginator->getCollection())->resolve($request)
+    );
   }
 
   /**
@@ -84,8 +102,9 @@ class UserController extends Controller{
       'username' => $data['username'] ?? null,
       'password' => Hash::make($data['password'])
     ]);
+    $user->loadMissing('roles');
 
-    return jsonSuccess($user);
+    return jsonSuccess((new UserResource($user))->resolve($request), '', 201);
   }
 
   /**
@@ -94,14 +113,15 @@ class UserController extends Controller{
    * @param string $user
    * @return Illuminate\Http\JsonResponse
    */
-  public function show(string $user){
+  public function show(Request $request, string $user){
     $q = User::query()
+      ->with('roles')
       ->where(
         is_numeric($user) || Str::isUuid($user) ? 'id' : 'username',
         $user
       )->firstOrFail();
 
-    return jsonSuccess($q);
+    return jsonSuccess((new UserResource($q))->resolve($request));
 
     // $user = User::findOrFail($id);
     // return jsonSuccess($user);
@@ -159,8 +179,9 @@ class UserController extends Controller{
     }
 
     $user->save();
+    $user->loadMissing('roles');
 
-    return jsonSuccess($user); // , 'User updated successfully.'
+    return jsonSuccess((new UserResource($user))->resolve($request));
   }
 
   /**
@@ -172,7 +193,7 @@ class UserController extends Controller{
   public function destroy(string $id){
     $user = User::findOrFail($id);
     $user->delete();
-    return jsonSuccess(); // null, 'User deleted successfully.'
+    return response()->noContent();
   }
 
   /**
@@ -200,6 +221,6 @@ class UserController extends Controller{
 
     User::whereIn('id', $ids['ids'])->delete();
 
-    return jsonSuccess(); // null, 'Users deleted successfully.'
+    return response()->noContent();
   }
 }

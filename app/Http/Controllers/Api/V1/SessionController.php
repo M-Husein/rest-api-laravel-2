@@ -36,7 +36,7 @@ class SessionController extends Controller{
     $sess = $request->session();
     $sess->invalidate();
     $sess->regenerateToken();
-    return jsonSuccess(); // ['message' => 'Current session ended.']
+    return response()->noContent();
   }
 
   /**
@@ -49,7 +49,7 @@ class SessionController extends Controller{
       ->where('id', '!=', $currentSessId)
       ->delete();
 
-    return jsonSuccess('All other sessions ended.');
+    return response()->noContent();
   }
 
   /**
@@ -60,7 +60,7 @@ class SessionController extends Controller{
       ->where('user_id', $request->user()->id)
       ->delete();
 
-    return jsonSuccess(); // ['message' => 'All sessions ended.']
+    return response()->noContent();
   }
 
   /**
@@ -72,7 +72,7 @@ class SessionController extends Controller{
       ->where('id', $sessionId)
       ->delete();
 
-    if(!$deleted) return jsonError('Session not found.', 404);
-    return jsonSuccess(); // ['message' => 'Session ended.']
+    if(!$deleted) return jsonError('Session not found.', 404, errorCode: 'SESSION_NOT_FOUND');
+    return response()->noContent();
   }
 }

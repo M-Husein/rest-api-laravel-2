@@ -48,7 +48,7 @@ class LoginHistoriesController extends Controller{
       'meta' => $request->meta
     ]);
 
-    return jsonSuccess($user);
+    return jsonSuccess($user, '', 201);
   }
 
   /**
@@ -71,7 +71,7 @@ class LoginHistoriesController extends Controller{
   public function destroy(string $id){
     $data = LoginHistory::findOrFail($id);
     $data->delete();
-    return jsonSuccess();
+    return response()->noContent();
   }
 
   /**
@@ -91,6 +91,6 @@ class LoginHistoriesController extends Controller{
       'ids.*' => ['integer']
     ]);
     LoginHistory::whereIn('id', $ids['ids'])->delete();
-    return jsonSuccess();
+    return response()->noContent();
   }
 }

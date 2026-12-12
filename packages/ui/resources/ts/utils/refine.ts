@@ -15,7 +15,7 @@ export const getNextPageParam = (lastPage: any, allPages: any): getNextPageParam
     return { cursor: nextCursor };
   }
 
-  if(lastPage.meta?.more){
+  if(lastPage.meta?.hasMore){
     return allPages.length + 1;
   }
 };

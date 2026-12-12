@@ -21,6 +21,25 @@ entry point frontend bawaan.
 - Route publik (beranda, tentang, artikel, kontak) menerima meta tag dan dapat diindeks.
 - Halaman privat/admin ditandai `noindex` dan tidak pernah ditujukan untuk mesin pencari.
 
+## Mengelola terjemahan halaman
+
+Dua alur — jangan dicampur:
+
+1. **Instalasi awal (sekali).** File `lang/custom/page/{locale}/{ns}.json`
+   adalah source of truth yang di-commit; `ImportPageTranslationsSeeder`
+   mengimpornya ke tabel `page_translations`.
+2. **Operasional (tanpa seed ulang).** Halaman baru dibuat lewat Admin UI
+   (`/app/settings/page-translations`, izin `languages.manage`) melalui
+   `POST /api/v1/admin/page-translations` (plus `PUT`/`DELETE`). API menulis
+   ganda baris DB **dan** file JSON (`PageTranslationFileSync`), sehingga
+   halaman langsung dilayani oleh
+   `GET /api/v1/locales/{lang}/page/{ns}`. Commit file JSON yang terbentuk
+   agar instalasi fresh ikut memilikinya.
+
+`name` dibatasi `^[a-z0-9-]+$` (dipetakan ke nama file) dan `lang` harus
+locale yang didukung. Endpoint publik mengembalikan `404` by design bila
+namespace belum dibuat.
+
 ## Preset
 
 SEO hanya disertakan dalam preset `site`. Paket ini memerlukan `ui`; memasang `seo` tanpa

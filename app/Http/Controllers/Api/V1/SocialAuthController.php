@@ -22,7 +22,7 @@ class SocialAuthController extends Controller{
    */
   public function redirect(Request $request,string $provider){
     if(!$this->isSupportedProvider($provider)){
-      return jsonError('Unsupported provider.', 422);
+      return jsonError('Unsupported provider.', 422, errorCode: 'UNSUPPORTED_PROVIDER');
     }
 
     // Cache the frontend UAD payload inside the stateful session cookie
@@ -100,7 +100,7 @@ class SocialAuthController extends Controller{
    */
   public function mobileCallback(Request $request, string $provider){
     if(!$this->isSupportedProvider($provider)){
-      return jsonError('Unsupported provider.', 422);
+      return jsonError('Unsupported provider.', 422, errorCode: 'UNSUPPORTED_PROVIDER');
     }
 
     $request->validate([
@@ -131,7 +131,7 @@ class SocialAuthController extends Controller{
       ]);
     }catch(\Throwable $e){
       report($e);
-      return jsonError('Authentication failed. Please try again.', 401);
+      return jsonError('Authentication failed. Please try again.', 401, errorCode: 'AUTHENTICATION_FAILED');
     }
   }
 
@@ -143,13 +143,13 @@ class SocialAuthController extends Controller{
    */
   public function link(Request $request, string $provider){
     if(!$this->isSupportedProvider($provider)){
-      return jsonError('Unsupported provider.', 422);
+      return jsonError('Unsupported provider.', 422, errorCode: 'UNSUPPORTED_PROVIDER');
     }
 
     $user = $request->user();
 
     if($user->hasProvider($provider)){
-      return jsonError('Provider already linked.', 422);
+      return jsonError('Provider already linked.', 422, errorCode: 'PROVIDER_ALREADY_LINKED');
     }
 
     try{
@@ -175,7 +175,7 @@ class SocialAuthController extends Controller{
 
       if($existingProvider){
         DB::rollBack();
-        return jsonError('This social account is already linked to another user.', 422);
+        return jsonError('This social account is already linked to another user.', 422, errorCode: 'SOCIAL_ACCOUNT_ALREADY_LINKED');
       }
 
       $user->providers()->create([
@@ -190,11 +190,11 @@ class SocialAuthController extends Controller{
       ]);
 
       DB::commit();
-      return jsonSuccess('Provider linked successfully.');
+      return jsonSuccess(null, 'Provider linked successfully.');
     }catch(\Throwable $e){
       DB::rollBack();
       report($e);
-      return jsonError('Failed to link provider.', 500);
+      return jsonError('Failed to link provider.', 500, errorCode: 'FAILED_TO_LINK_PROVIDER');
     }
   }
 
@@ -208,16 +208,16 @@ class SocialAuthController extends Controller{
       ->where('provider', $provider)
       ->first();
 
-    if(!$providerAccount) return jsonError('Provider not linked.', 404);
+    if(!$providerAccount) return jsonError('Provider not linked.', 404, errorCode: 'PROVIDER_NOT_LINKED');
 
     $hasPassword = !empty($user->password);
     $providerCount = $user->providers()->count();
 
     if(!$hasPassword && $providerCount <= 1){
-      return jsonError('Cannot remove last login method. Please set a password first.', 422);
+      return jsonError('Cannot remove last login method. Please set a password first.', 422, errorCode: 'CANNOT_REMOVE_LAST_LOGIN_METHOD');
     }
     $providerAccount->delete();
-    return jsonSuccess('Provider unlinked successfully.');
+    return response()->noContent();
   }
 
   /**

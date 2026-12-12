@@ -64,7 +64,7 @@ export default function Page(){
       resource: "reset-password",
       onMutationSuccess: (res: any) => {
         // console.log('res:', res);
-        if(res?.success){
+        if(!res?.error){
           navigate('/login', { replace: true });
         }
       },

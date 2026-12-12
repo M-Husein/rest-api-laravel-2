@@ -33,7 +33,7 @@ class TokenController extends Controller{
    */
   public function destroyCurrent(Request $request){
     $request->user()->currentAccessToken()->delete();
-    return jsonSuccess(); // ['message' => 'Current device logged out.']
+    return response()->noContent();
   }
 
   /**
@@ -41,7 +41,7 @@ class TokenController extends Controller{
    */
   public function destroyAll(Request $request){
     $request->user()->tokens()->delete();
-    return jsonSuccess(); // null, 'Logged out from all devices.'
+    return response()->noContent();
   }
 
   /**
@@ -53,7 +53,7 @@ class TokenController extends Controller{
       ->where('id', $tokenId)
       ->delete();
 
-    if(!$deleted) return jsonError('Token not found.', 404);
-    return jsonSuccess();
+    if(!$deleted) return jsonError('Token not found.', 404, errorCode: 'TOKEN_NOT_FOUND');
+    return response()->noContent();
   }
 }

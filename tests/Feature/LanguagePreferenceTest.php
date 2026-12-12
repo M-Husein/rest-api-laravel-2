@@ -41,7 +41,7 @@ class LanguagePreferenceTest extends TestCase
 
         $this->putJson('/api/v1/me/language', ['lang' => 'id'])
             ->assertOk()
-            ->assertJson(['success' => true]);
+            ->assertJsonPath('data.lang', 'id');
 
         $this->assertSame('id', $user->fresh()->lang);
     }

@@ -33,7 +33,7 @@ class AuthSpaController extends Controller{
  
     if(!$user || !Hash::check($request->password, $user->password)){
       // throw ValidationException::withMessages(['identifier' => [__('auth.failed')] ]);
-      return jsonError(__('auth.failed'), 422);
+      return jsonError(__('auth.failed'), 422, errorCode: 'INVALID_CREDENTIALS');
     }
  
     Auth::login($user, $request->boolean('remember'));
@@ -65,7 +65,7 @@ class AuthSpaController extends Controller{
     $sess->invalidate();
     $sess->regenerateToken();
 
-    return jsonSuccess();
+    return response()->noContent();
   }
 
   /**
@@ -78,7 +78,7 @@ class AuthSpaController extends Controller{
       ->where('user_id', $request->user()->id)
       ->delete();
 
-    return jsonSuccess(); // 'Logged out from all devices'
+    return response()->noContent();
   }
 
   // public function verifyEmail(Request $request, string $id, string $hash){

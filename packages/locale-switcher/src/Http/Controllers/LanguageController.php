@@ -4,6 +4,7 @@ namespace Programmeria\LocaleSwitcher\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Cache;
 use Programmeria\LocaleSwitcher\Models\Language;
@@ -81,18 +82,18 @@ class LanguageController extends Controller
         return jsonSuccess($language->fresh());
     }
 
-    public function destroy(string $code): JsonResponse
+    public function destroy(string $code): Response
     {
         $language = Language::query()->where('code', $code)->firstOrFail();
 
         if ($language->is_default) {
-            return jsonError('The default language cannot be deleted. Set another language as default first.', 422);
+            return jsonError('The default language cannot be deleted. Set another language as default first.', 422, errorCode: 'DEFAULT_LANGUAGE_CANNOT_BE_DELETED');
         }
 
         $language->delete();
         Cache::forget(Language::CACHE_KEY);
 
-        return jsonSuccess(null, "Language [{$code}] deleted.");
+        return response()->noContent();
     }
 
     public function setDefault(string $code): JsonResponse

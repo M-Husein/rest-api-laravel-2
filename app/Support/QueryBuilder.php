@@ -2,6 +2,7 @@
 namespace App\Support;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Contracts\Pagination\{Paginator,LengthAwarePaginator};
 use Illuminate\Pagination\CursorPaginator;
 
@@ -38,6 +39,30 @@ class QueryBuilder{
    * ?select=id,name,email
    */
   protected array $select = [];
+
+  /**
+   * DB-level computed columns, [alias => sqlExpression].
+   * Always added via selectSub, independent of `?select=`.
+   * See BaseApiResource::requiredSelectSubs().
+   */
+  protected array $selectSubs = [];
+
+  /**
+   * Relations to eager load.
+   */
+  protected array $with = [];
+
+  /**
+   * Real columns always selected, even when `?select=` narrows the query.
+   * See BaseApiResource::requiredColumns().
+   */
+  protected array $requiredColumns = [];
+
+  /**
+   * Relations always eager loaded, even when `?select=` narrows the query.
+   * See BaseApiResource::requiredRelations().
+   */
+  protected array $requiredRelations = [];
 
   /**
    * Create a new QueryBuilder instance.
@@ -123,6 +148,92 @@ class QueryBuilder{
    */
   public function select(array $columns): self{
     $this->select = $columns;
+    return $this;
+  }
+
+  /**
+   * Add a DB-level computed column, always selected.
+   * Example:
+   * ->selectSub('password IS NOT NULL', 'has_password')
+   *
+   * @param string $expression SQL expression (driver-portable, no raw user input)
+   * @param string $alias Column alias available on the model
+   * @return $this
+   */
+  public function selectSub(string $expression, string $alias): self{
+    $this->selectSubs[$alias] = $expression;
+    return $this;
+  }
+
+  /**
+   * Eager load relations.
+   * Example:
+   * ->with(['roles'])
+   *
+   * @param array|string $relations
+   * @return $this
+   */
+  public function with(array|string $relations): self{
+    $this->with = array_values(array_unique([
+      ...$this->with,
+      ...(is_array($relations) ? $relations : [$relations])
+    ]));
+    return $this;
+  }
+
+  /**
+   * Always select these real columns, even when `?select=` narrows the query.
+   * Useful for display columns the frontend expects (e.g. pending_email).
+   *
+   * @param list<string> $columns
+   * @return $this
+   */
+  public function requireColumns(array $columns): self{
+    $this->requiredColumns = array_values(array_unique([
+      ...$this->requiredColumns,
+      ...$columns
+    ]));
+    return $this;
+  }
+
+  /**
+   * Always eager load these relations, even when `?select=` narrows the query.
+   *
+   * @param array|string $relations
+   * @return $this
+   */
+  public function requireRelations(array|string $relations): self{
+    $this->requiredRelations = array_values(array_unique([
+      ...$this->requiredRelations,
+      ...(is_array($relations) ? $relations : [$relations])
+    ]));
+    return $this;
+  }
+
+  /**
+   * Apply a resource's global computed-field contract to this query.
+   * Reads BaseApiResource::requiredColumns()/requiredSelectSubs()/
+   * requiredRelations() so `?select=` can never drop what a computed
+   * field needs.
+   *
+   * Example:
+   * QueryBuilder::for(User::query())->...->withRequired(UserResource::class)
+   *
+   * @param class-string $resourceClass
+   * @return $this
+   */
+  public function withRequired(string $resourceClass): self{
+    if(method_exists($resourceClass, 'requiredColumns')){
+      $this->requireColumns($resourceClass::requiredColumns());
+    }
+    if(method_exists($resourceClass, 'requiredSelectSubs')){
+      foreach($resourceClass::requiredSelectSubs() as $alias => $expression){
+        $this->selectSub($expression, $alias);
+      }
+    }
+    if(method_exists($resourceClass, 'requiredRelations')){
+      $this->requireRelations($resourceClass::requiredRelations());
+    }
     return $this;
   }
 
@@ -229,7 +340,43 @@ class QueryBuilder{
     if(!in_array('id', $columns)){
       $columns[] = 'id';
     }
+    // Required columns survive `?select=` narrowing: computed/display
+    // fields declared by the resource can never be dropped by the client.
+    foreach($this->requiredColumns as $required){
+      if(!in_array($required, $columns)){
+        $columns[] = $required;
+      }
+    }
     return array_unique($columns);
+  }
+
+  /**
+   * Build the full column list: selected columns plus DB-level computed
+   * subs (as raw expressions). Works with `['*']` too.
+   *
+   * @return array
+   */
+  protected function buildColumns(): array{
+    $columns = $this->getSelectedColumns();
+    foreach($this->selectSubs as $alias => $expression){
+      $columns[] = DB::raw("{$expression} as {$alias}");
+    }
+    return $columns;
+  }
+
+  /**
+   * Apply eager loads (explicit + required) to the underlying query.
+   *
+   * @return void
+   */
+  protected function applyWith(): void{
+    $with = array_values(array_unique([
+      ...$this->with,
+      ...$this->requiredRelations
+    ]));
+    if(!empty($with)){
+      $this->query->with($with);
+    }
   }
 
   /**
@@ -261,7 +408,8 @@ class QueryBuilder{
    * @return Collection
    */
   public function get(): Collection{
-    return $this->query->get($this->getSelectedColumns());
+    $this->applyWith();
+    return $this->query->get($this->buildColumns());
   }
 
   /**
@@ -270,7 +418,8 @@ class QueryBuilder{
    * @return mixed
    */
   public function first(): mixed{
-    return $this->query->first($this->getSelectedColumns());
+    $this->applyWith();
+    return $this->query->first($this->buildColumns());
   }
 
   /**
@@ -290,9 +439,10 @@ class QueryBuilder{
    * @return LengthAwarePaginator
    */
   public function paginate(?int $perPage = null): LengthAwarePaginator{
+    $this->applyWith();
     return $this->query->paginate(
       $perPage ?? $this->getPerPage(),
-      $this->getSelectedColumns()
+      $this->buildColumns()
     );
   }
 
@@ -304,9 +454,10 @@ class QueryBuilder{
    * @return Paginator
    */
   public function simplePaginate(?int $perPage = null): Paginator{
+    $this->applyWith();
     return $this->query->simplePaginate(
       $perPage ?? $this->getPerPage(),
-      $this->getSelectedColumns()
+      $this->buildColumns()
     );
   }
 
@@ -318,9 +469,10 @@ class QueryBuilder{
    * @return CursorPaginator
    */
   public function cursorPaginate(?int $perPage = null): CursorPaginator{
+    $this->applyWith();
     return $this->query->cursorPaginate(
       $perPage ?? $this->getPerPage(),
-      $this->getSelectedColumns()
+      $this->buildColumns()
     );
   }
 }

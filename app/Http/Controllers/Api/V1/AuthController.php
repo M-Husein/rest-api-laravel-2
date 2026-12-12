@@ -66,7 +66,7 @@ class AuthController extends Controller{
   public function setPassword(Request $request){
     $user = $request->user();
     if(!empty($user->password)){
-      return jsonError('Password already set. Use change password instead.', 422);
+      return jsonError('Password already set. Use change password instead.', 422, errorCode: 'PASSWORD_ALREADY_SET');
     }
 
     $validate = $request->validate([
@@ -93,7 +93,7 @@ class AuthController extends Controller{
     $cached = \Cache::get("pending_email_$user->id");
 
     if(!$cached || $cached['token'] !== $token){
-      return jsonError('Invalid or expired verification link.', 422);
+      return jsonError('Invalid or expired verification link.', 422, errorCode: 'INVALID_VERIFICATION_LINK');
     }
 
     $user->update([
@@ -120,7 +120,7 @@ class AuthController extends Controller{
       // throw ValidationException::withMessages([
       //   'email' => [__($status)]
       // ]);
-      return jsonError(__($status), 422);
+      return jsonError(__($status), 422, errorCode: 'FORGOT_PASSWORD_FAILED');
     }
     return jsonSuccess(); // null, __('notifs.forgotPassword')
   }
@@ -149,7 +149,7 @@ class AuthController extends Controller{
       // throw ValidationException::withMessages([
       //   'email' => [__($status)]
       // ]);
-      return jsonError(__($status), 422);
+      return jsonError(__($status), 422, errorCode: 'PASSWORD_RESET_FAILED');
     }
     return jsonSuccess(null, __($status));
   }
@@ -163,7 +163,7 @@ class AuthController extends Controller{
       'password' => 'required|string|min:6|confirmed'
     ]);
     if(!Hash::check($request->current_password, $request->user()->password)){
-      return jsonError(__('auth.password'), 422);
+      return jsonError(__('auth.password'), 422, errorCode: 'INVALID_CURRENT_PASSWORD');
     }
     $request->user()->update([
       'password' => Hash::make($request->password)
@@ -180,11 +180,11 @@ class AuthController extends Controller{
     $user = User::findOrFail($id);
 
     if(!hash_equals(sha1($user->getEmailForVerification()), $hash)){
-      return jsonError('Invalid verification link.', 403);
+      return jsonError('Invalid verification link.', 403, errorCode: 'INVALID_VERIFICATION_LINK');
     }
 
     if($user->hasVerifiedEmail()){
-      return jsonError('Email already verified.');
+      return jsonError('Email already verified.', errorCode: 'EMAIL_ALREADY_VERIFIED');
     }
 
     $user->markEmailAsVerified();
@@ -198,7 +198,7 @@ class AuthController extends Controller{
    */
   public function resendVerification(Request $request){
     if($request->user()->hasVerifiedEmail()){
-      return jsonSuccess('Email already verified.'); // 'Email already verified.'
+      return jsonSuccess(null, 'Email already verified.');
     }
     $request->user()->sendEmailVerificationNotification();
     return jsonSuccess(); // 'Verification link sent.'
@@ -231,6 +231,6 @@ class AuthController extends Controller{
       \Storage::disk('public')->delete('avatars/' . $user->avatar);
     }
     $user->update(['avatar' => null]);
-    return jsonSuccess(null); // , 'Avatar removed.'
+    return response()->noContent();
   }
 }

@@ -39,7 +39,7 @@ class AccessController extends Controller
                 $validated['id'] ?? null,
             );
         } catch (InvalidArgumentException $e) {
-            return jsonError($e->getMessage(), 422);
+            return jsonError($e->getMessage(), 422, errorCode: 'ACCESS_CHECK_FAILED');
         }
 
         return jsonSuccess(['can' => $can]);

@@ -135,7 +135,7 @@ class LanguagesApiTest extends TestCase
         Sanctum::actingAs($this->makeAdmin());
         Language::updateOrCreate(['code' => 'ms'], ['name' => 'Malay', 'is_active' => true, 'is_default' => false, 'sort_order' => 2]);
 
-        $this->deleteJson('/api/v1/admin/languages/ms')->assertOk();
+        $this->deleteJson('/api/v1/admin/languages/ms')->assertNoContent();
 
         LocaleConfig::refresh();
 
