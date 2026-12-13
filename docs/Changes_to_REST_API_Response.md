@@ -88,7 +88,7 @@ Kenapa cursor untuk infinite scroll:
 
 Alasan ubah:
 - Sukses dan gagal dibedakan lewat key, bukan hanya status code. Client bisa mengecek `body.error` dan `body.data` secara eksplisit.
-- Aman untuk dikembangkan. Anda bisa menambah `request_id` di level atas tanpa mencampurnya dengan detail error:
+- Aman untuk dikembangkan. Anda bisa menambah `requestId` di level atas tanpa mencampurnya dengan detail error:
 ```json
 {
   "error": {
@@ -98,7 +98,7 @@ Alasan ubah:
       { "field": "age", "message": "Umur harus berupa angka." }
     ]
   },
-  "request_id": "req_8f3a..."
+  "requestId": "req_8f3a..."
 }
 ```
 - Tipe di TypeScript rapi:
@@ -316,4 +316,57 @@ Aturan baku yang berlaku untuk **semua** endpoint:
 5. **Helper pagination mendukung Resource:** `jsonPaginated()`/`jsonLazy()` menerima argumen `data:` berisi item hasil `Resource::collection(...)->resolve($request)`, sedangkan `meta`/`links` tetap dibangun dari paginator.
 
 Contoh penerapan: `UserResource` + `UserController::index/show/store/update`. Test template: `tests/Feature/UserComputedFieldTest.php` — mengunci bahwa computed field benar di bawah `?select=` tersempit sekalipun, di semua mode (`table`/`lazy`/detail), dan kolom sensitif (`password`, `remember_token`, alias `has_password`) tidak bocor. Endpoint baru yang menambah custom field wajib mengikuti pola + test yang sama.
+
+---
+
+## Catatan: `requestId` (belum diimplementasikan)
+
+**Status:** belum diimplementasikan di repo ini. Desain yang sudah disetujui:
+
+- Nama field: `requestId` (camelCase, konsisten dengan aturan field hasil generate).
+- Posisi: level atas, sejajar `error` — **bukan** di dalam `error`. `requestId` adalah metadata milik request, bukan bagian dari error, sehingga tetap bermakna pada response sukses sekalipun.
+- Header `X-Request-Id` diset di **semua** response (sukses dan gagal). Nilai dari reverse proxy/load balancer dihormati bila ada, supaya ID bisa ditelusuri lintas layer.
+- Body: `requestId` hanya disertakan pada response **error**.
+
+Contoh error:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Data yang dikirim tidak valid.",
+    "details": [
+      { "field": "age", "message": "Umur harus berupa angka." }
+    ]
+  },
+  "requestId": "req_8f3a..."
+}
+```
+
+Rencana implementasi (bila dibutuhkan nanti):
+
+1. Middleware baru (mis. `App\Http\Middleware\AssignRequestId`) di grup `api`: ambil `X-Request-Id` dari request atau generate UUID, simpan ke request, set sebagai header response.
+2. `jsonError()` membaca ID tersebut dan menambahkan `requestId` di level atas body (sejajar `error`); exception handler di `bootstrap/app.php` ikut memakainya.
+3. Tambahkan `requestId` ke context log (`Log::shareContext`) agar setiap baris log terkait ID yang sama.
+4. Test: header ada di sukses dan gagal, `requestId` ada di body error (422/500), dan nilai header sama dengan nilai body.
+5. Update bagian wiki (`wiki/API-Responses.md`, `wiki/id-API-Responses.md`).
+
+### Perbandingan: tanpa vs dengan `requestId`
+
+| Aspek | Tanpa `requestId` (kondisi sekarang) | Dengan `requestId` + `X-Request-Id` |
+|---|---|---|
+| Laporan user → log | Harus menebak dari waktu, user, dan endpoint. Ambigu saat traffic ramai. | Cukup satu ID, langsung ketemu barisnya. |
+| Error 500 | Body hanya `INTERNAL_SERVER_ERROR`. Jejak hanya bisa dicari manual di log. | Body memuat ID yang bisa langsung dicari di log. |
+| Lintas layer (proxy, PHP-FPM, queue) | Tidak ada benang penghubung. | Header diteruskan proxy dan bisa dipakai di semua log. |
+| Kontrak & kode | Lebih kecil: tanpa middleware, tanpa header, tanpa field baru. | Perlu middleware baru, perubahan helper `jsonError`, dan test. |
+| Overhead | Nol. | Satu UUID per request, dampaknya sangat kecil. |
+| Kebocoran info | Tidak ada. | Tidak ada, asalkan ID acak (UUID), bukan urutan database. |
+| Kompatibilitas client | Tidak ada perubahan. | Aditif: client lama tetap jalan. |
+| Observability tool | Perlu mengandalkan log timestamp dan user ID. | Tool observability (Sentry, Nightwatch) biasanya sudah punya ID sendiri. Perlu diverifikasi. |
+
+**Kekurangan terbesar jika tidak diimplementasikan:** saat ada error 500 atau laporan bug, dan tidak ada pengguna teknis yang memegang log, pencarian penyebab jadi lambat dan bergantung pada tebakan. Sebaliknya, untuk project kecil yang belum punya layanan support terstruktur, kebutuhan ini masih bisa ditutup dengan log yang rapi (user ID, path, waktu).
+
+**Kelebihan tanpa `requestId`:** lebih sederhana, kontrak lebih kecil, tidak ada perubahan di sisi client, dan tidak ada komponen baru yang harus dirawat.
+
+**Rekomendasi:** tunda sampai ada salah satu dari hal ini: tim support yang menerima laporan user, rencana memakai observability tool, atau sistem yang sudah berjalan di production dengan traffic nyata. Sebelum itu, tambahkan dulu `user_id` dan `path` ke log error, yang lebih murah.
 

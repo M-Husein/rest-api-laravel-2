@@ -43,6 +43,16 @@ Clients branch on `error.code`, display `error.message`, and mark form fields
 from `error.details`. File downloads are raw binary + headers, never a JSON
 envelope; failures still return the JSON error shape.
 
+### `requestId` (not implemented yet)
+
+Status: agreed design, not implemented. Top-level `requestId`
+(beside `error`, camelCase) plus an `X-Request-Id` header on every response;
+the body field appears on errors only. Purpose: link a user report to the
+exact server log line. Skipped for now: the project has no support desk or
+observability tooling yet, so timestamp + user-ID logging is enough. Full
+design, trade-off table, and recommendation live in
+`docs/Changes_to_REST_API_Response.md` ("Catatan: `requestId`").
+
 Full history and rationale live in `docs/Changes_to_REST_API_Response.md`.
 
 ## 2. Case study: `hasPassword` always `false` (finding)

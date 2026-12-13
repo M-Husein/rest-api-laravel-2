@@ -44,6 +44,16 @@ yang lebih spesifik (`INVALID_CREDENTIALS`, `DUPLICATE_PAGE_TRANSLATION`,
 menandai field form dari `error.details`. Download file berupa binary mentah
 + header, bukan envelope JSON; saat gagal tetap memakai bentuk JSON error.
 
+### `requestId` (belum diimplementasikan)
+
+Status: desain disetujui, belum diimplementasikan. `requestId` level atas
+(sejajar `error`, camelCase) plus header `X-Request-Id` di semua response;
+field body hanya pada error. Fungsi: menghubungkan laporan user dengan baris
+log server yang tepat. Ditunda dulu: project belum punya layanan support atau
+tool observability, sehingga log timestamp + user ID masih cukup. Desain
+lengkap, tabel perbandingan, dan rekomendasi ada di
+`docs/Changes_to_REST_API_Response.md` (bagian "Catatan: `requestId`").
+
 Riwayat lengkap dan alasan keputusan ada di `docs/Changes_to_REST_API_Response.md`.
 
 ## 2. Studi kasus: `hasPassword` selalu `false` (temuan)
