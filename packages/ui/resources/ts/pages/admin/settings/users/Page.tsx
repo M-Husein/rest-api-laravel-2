@@ -136,7 +136,6 @@ const Content = ({ title }: { title: string }) => {
     },
     sortOrder: getDefaultSortOrder(key, sorters),
     ...(key.endsWith('_at') ? filterDate(key, filters) : getColumnSearchProps(key, filters)),
-    // filteredValue: getFilterByField(filters, key),
   });
 
   const columns: TableColumnsType<any> = [
@@ -166,13 +165,16 @@ const Content = ({ title }: { title: string }) => {
       ...parseColumn('Email verified at', 'email_verified_at', 165, 8),
       render: (val: any) => val && dayjs(val).format('DD MMM YYYY, HH:mm')
     },
-    {  
+    {
       title: 'Has Password',
       dataIndex: 'hasPassword',
       key: 'hasPassword',
       width: 105,
       align: 'center',
-      render: (val: any) => val ? "✔️" : ""
+      // Non-filterable column: keep the `filteredValue` key present (null)
+      // so antd does not warn about mixed filteredValue usage.
+      filteredValue: null,
+      render: (val: any) => val ? <b>✓</b> : ""
     },
     {
       title: '',
@@ -181,6 +183,9 @@ const Content = ({ title }: { title: string }) => {
       // align: 'center',
       // fixed: 'right',
       width: 75,
+      // Non-filterable column: keep the `filteredValue` key present (null)
+      // so antd does not warn about mixed filteredValue usage.
+      filteredValue: null,
       render: (_val: any, row: any) => {
         const isSystem = isUserSystem(row);
         return (

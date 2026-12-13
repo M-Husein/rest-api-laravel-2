@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Programmeria\LocaleSwitcher\Http\Controllers\LanguageController;
+use Programmeria\LocaleSwitcher\Http\Controllers\LanguageLineController;
 use Programmeria\LocaleSwitcher\Http\Controllers\LanguagePreferenceController;
 
 Route::middleware('api')->prefix('api')->group(function () {
@@ -24,6 +25,16 @@ Route::middleware('api')->prefix('api')->group(function () {
             Route::post('languages/{code}/default', [LanguageController::class, 'setDefault'])
                 ->middleware('rbac:languages.manage');
             Route::post('languages/{code}/sync', [LanguageController::class, 'sync'])
+                ->middleware('rbac:languages.manage');
+            // Language lines: text-only updates (no create/delete for now).
+            // group+key are immutable; only JSON-backed groups writable.
+            Route::get('language-lines', [LanguageLineController::class, 'index'])
+                ->middleware('rbac:languages.view');
+            Route::get('language-lines/{id}', [LanguageLineController::class, 'show'])
+                ->whereNumber('id')
+                ->middleware('rbac:languages.view');
+            Route::put('language-lines/{id}', [LanguageLineController::class, 'update'])
+                ->whereNumber('id')
                 ->middleware('rbac:languages.manage');
         });
     });
