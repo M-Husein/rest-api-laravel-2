@@ -17,6 +17,7 @@ export const RESOURCE_PERMISSIONS: Record<string, string | null> = {
   settings: null,
   languages: 'languages.view',
   'page-translations': 'languages.view',
+  'language-lines': 'languages.view',
   devs: 'admin.access',
   currency: 'admin.access',
   country: 'admin.access',
@@ -81,6 +82,13 @@ export const ACTION_PERMISSIONS: Record<string, Record<string, string>> = {
     edit: 'languages.manage',
     update: 'languages.manage',
     delete: 'languages.manage',
+  },
+  // Update-only for now (no create/delete): group+key immutable.
+  'language-lines': {
+    list: 'languages.view',
+    show: 'languages.view',
+    edit: 'languages.manage',
+    update: 'languages.manage',
   },
 };
 

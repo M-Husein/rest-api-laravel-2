@@ -158,14 +158,16 @@ export const filterNumber = (dataIndex: DataIndex, props?: any): TableColumnType
 }
 
 /**
- * 
+ *
  * @param dataIndex string - Column / field name
+ * @param filters? Refine filters - Used for `filteredValue` (kept in sync with getColumnSearchProps
+ *   so antd does not warn about mixed filteredValue usage)
  * @param etc? Object - DatePicker props, onFilter(value, record, dataIndex) (to customize filter function)
- * @returns 
+ * @returns
  */
-export const filterDate = (dataIndex: DataIndex, etc: any = {}): TableColumnType<any> => {
+export const filterDate = (dataIndex: DataIndex, filters?: any, etc: any = {}): TableColumnType<any> => {
   const fixId = dataIndex + Date.now();
-  
+
   // Destructure custom onFilter separately if you want to allow overrides
   const { onFilter: customOnFilter, ...inputProps } = etc;
 
@@ -200,6 +202,9 @@ export const filterDate = (dataIndex: DataIndex, etc: any = {}): TableColumnType
         />
       );
     },
+    // Every column must contain `filteredValue` (or none may) — otherwise
+    // antd logs: "Columns should all contain `filteredValue` or not contain `filteredValue`".
+    filteredValue: getFilterByField(filters, dataIndex),
     onFilter: (value: any, record: any) => {
       // 1. Allow custom override if provided
       if (customOnFilter && typeof customOnFilter === 'function') {

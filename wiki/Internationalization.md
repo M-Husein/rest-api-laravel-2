@@ -216,6 +216,23 @@ only prevents that content from being re-imported or reset. Conversely, adding
 a file alone does not activate a language — a DB row plus
 `php artisan locale:sync {code}` are still required.
 
+### Managing language_lines (text updates via Admin UI)
+
+`language_lines` rows are editable in Settings → Language Lines
+(`languages.manage` permission): list/show across all groups, and **any group
+can be updated — but only values may change**. The submitted locale set must
+exactly match the row's existing locales (adding or dropping a locale →
+422); `group`+`key` are immutable — there is intentionally no create/delete
+yet.
+
+File dual-write applies to JSON-backed groups only (`common` →
+`lang/custom/common/{locale}.json`, nested via dot-notation keys; `system` →
+`lang/{locale}.json`, flat) through `LanguageLineFileSync`, so no
+`locale:sync` or re-seed is needed for those. PHP/vendor groups are DB-only:
+their source files stay untouched (rewriting code files from admin input is
+an injection surface). Spatie's per-group cache flushes automatically on
+save. Treat regenerated JSON as the committed source of truth and commit it.
+
 ## Adapters (no runtime locale imports)
 
 `validation.ts` maps zod codes to our `v.*` keys instead of importing zod

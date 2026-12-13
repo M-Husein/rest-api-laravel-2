@@ -222,7 +222,6 @@ const PageTranslationForm = ({
                       minRows: 1,
                       maxRows: 7
                     }}
-                    // allowClear
                     className="q-scroll"
                     status={(errors as any).textEntries?.[index]?.value ? 'error' : ''}
                   />
@@ -321,7 +320,6 @@ export default function Page() {
       title: 'Name',
       dataIndex: 'name',
       key: 'name',
-      render: (v: string) => <b>{v}</b>,
     },
     {
       title: 'Lang',
@@ -341,10 +339,10 @@ export default function Page() {
       render: (v: string) => v && dayjs(v).format('DD MMM YYYY, HH:mm'),
     },
     {
-      title: 'Actions',
-      key: 'actions',
+      title: '',
+      key: 'x',
       render: (_x: any, row: PageTranslationRow) => (
-        <span className="inline-flex gap-1">
+        <div className="inline-flex gap-1">
           <CanAccess resource="page-translations" action="edit">
             <Button size="small" onClick={() => openEdit(row)}>Edit</Button>
           </CanAccess>
@@ -356,7 +354,7 @@ export default function Page() {
               <Button size="small" danger>Delete</Button>
             </Popconfirm>
           </CanAccess>
-        </span>
+        </div>
       ),
     },
   ];

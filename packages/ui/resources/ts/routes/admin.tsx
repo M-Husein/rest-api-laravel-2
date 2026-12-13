@@ -75,6 +75,15 @@ export const adminRoutes: any[] = [
               },
             ],
           },
+          {
+            path: "language-lines",
+            children: [
+              {
+                index: true,
+                element: lazyComponent(lazy(() => import('@/pages/admin/settings/language-lines/Page')))
+              },
+            ],
+          },
         ],
       },
     ]

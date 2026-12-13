@@ -236,6 +236,23 @@ terkena; menghapus file hanya mencegah konten itu diimpor ulang atau direset.
 Sebaliknya, menambah file saja tidak mengaktifkan bahasa — baris DB plus
 `php artisan locale:sync {code}` tetap diperlukan.
 
+### Mengelola language_lines (update text via Admin UI)
+
+Baris `language_lines` bisa diedit di Settings → Language Lines (izin
+`languages.manage`): list/show untuk semua grup, dan **grup apapun bisa
+di-update — tetapi hanya value yang boleh berubah**. Set locale yang dikirim
+harus sama persis dengan locale existing baris (tambah/hapus locale → 422);
+`group`+`key` immutable — create/delete memang belum disediakan.
+
+Dual-write file hanya untuk grup ber-JSON (`common` →
+`lang/custom/common/{locale}.json`, nested via key dot-notation; `system` →
+`lang/{locale}.json`, flat) lewat `LanguageLineFileSync`, sehingga tidak
+perlu `locale:sync` atau seed ulang untuk grup tersebut. Grup PHP/vendor
+DB-only: file sumbernya tidak tersentuh (menulis ulang file kode dari input
+admin adalah celah injeksi). Cache per-grup Spatie ter-flush otomatis saat
+save. Perlakukan JSON hasil regenerate sebagai source of truth yang
+di-commit.
+
 ## Adapter (tanpa import locale saat runtime)
 
 `validation.ts` memetakan kode zod ke key i18n `v.*` alih-alih mengimpor locale

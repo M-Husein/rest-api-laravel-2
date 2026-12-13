@@ -451,7 +451,7 @@ export const Sider = ({
 
       <Layout.Sider
         theme={colorScheme}
-        className="fixed top-0 z-1051 h-screen siderMain" //  bg-nav
+        className="fixed top-0 z-10 h-screen siderMain" //  bg-nav
         id="asideMain"
         collapsible
         collapsed={siderCollapsed}

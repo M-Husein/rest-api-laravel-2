@@ -64,6 +64,11 @@ export const RESOURCES: any[] = [
     meta: { parent: "settings", label: "Page Translations", icon: <TranslationOutlined /> },
   },
   {
+    name: "language-lines",
+    list: "/settings/language-lines",
+    meta: { parent: "settings", label: "Language Lines", icon: <TranslationOutlined /> },
+  },
+  {
     name: "contacts",
     list: "/settings/contacts",
     meta: { parent: "settings", label: "Contacts", icon: <PiPhone /> },
