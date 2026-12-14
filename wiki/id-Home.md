@@ -28,12 +28,14 @@ direncanakan untuk Go, Rust, Node.js (Express/NestJS), Bun (ElysiaJS), dan Pytho
 | 2 | [Preset](id-Presets) | Kontrak preset dan kasus penggunaan |
 | 3 | [Arsitektur](id-Architecture) | Batas core, UI, locale-switcher, dan SEO |
 | 4 | [Respons API](id-API-Responses) | Kontrak respons, computed field, catatan porting |
-| 5 | [Manajemen Fitur](id-Feature-Management) | Pasang, hapus, dry-run, keamanan |
-| 6 | [UI](id-UI) | Aplikasi React/Ant Design bawaan dan build |
-| 7 | [Internasionalisasi](id-Internationalization) | Backend locale dan strategi UI |
-| 8 | [SEO](id-SEO) | Shell publik, metadata, terjemahan halaman |
-| 9 | [Port Bahasa](id-Language-Ports) | Kontrak antar-bahasa dan roadmap |
-| 10 | [Kontribusi](id-Contributing) | Alur kerja pengembangan dan pengujian |
+| 5 | [Autentikasi](id-Authentication) | Sanctum, Socialite, registrasi, provider, preset, RBAC |
+| 6 | [Manajemen Fitur](id-Feature-Management) | Pasang, hapus, dry-run, keamanan |
+| 7 | [UI](id-UI) | Aplikasi React/Ant Design bawaan dan build |
+| 8 | [Internasionalisasi](id-Internationalization) | Backend locale dan strategi UI |
+| 9 | [SEO](id-SEO) | Shell publik, metadata, terjemahan halaman |
+| 10 | [Port Bahasa](id-Language-Ports) | Kontrak antar-bahasa dan roadmap |
+| 11 | [Kontribusi](id-Contributing) | Alur kerja pengembangan dan pengujian |
+| 12 | [Riset](id-Research) | Diskusi desain, eksperimen yang ditunda |
 
 ## Tujuan
 

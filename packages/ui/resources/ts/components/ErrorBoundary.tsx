@@ -4,7 +4,7 @@ import { Button } from 'antd';
 import { useTranslate } from "@refinedev/core"; // useGetIdentity
 import { useNavigate } from "react-router";
 import { Info } from '@/components/Info';
-// import { api } from '@/providers/dataProvider';
+// import { publicApi } from '@/providers/dataProvider';
 
 interface ErrorBoundaryProps {
   children?: ReactNode;
@@ -37,7 +37,7 @@ export const ErrorBoundary = ({
   //     meta.componentStack = replaceMultiSpace(info.componentStack);
   //   }
 
-  //   api.post("errors", {
+  //   publicApi.post("errors", {
   //     // credentials: "omit",
   //     keepalive: true,
   //     json: {

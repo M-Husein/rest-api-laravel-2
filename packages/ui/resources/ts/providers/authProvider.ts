@@ -1,5 +1,5 @@
 import { AuthProvider } from "@refinedev/core";
-import { api, httpRequest, readJson, retryOnServerErrors } from '@/providers/dataProvider';
+import { publicApi, privateApi, readJson, retryOnServerErrors } from '@/providers/dataProvider';
 import { toggleLoaderApp } from '@/utils/dom';
 import { getUser, updateUser, clearUser, getAvatarUrl } from '@/utils/user';
 import { getMeta } from '@/utils/browser';
@@ -39,7 +39,7 @@ export const authProvider: AuthProvider = {
     };
 
     try {
-      const response: any = await httpRequest.post('register', {
+      const response: any = await privateApi.post('register', {
         json 
       }).json();
 
@@ -84,7 +84,7 @@ export const authProvider: AuthProvider = {
         payload.uad = uaData.toJSON();
       }
 
-      const response: any = await httpRequest.post('login', {
+      const response: any = await privateApi.post('login', {
         json: payload
       }).json();
 
@@ -108,7 +108,7 @@ export const authProvider: AuthProvider = {
             
             // We await this INSIDE the un-awaited IIFE. 
             // This allows the try/catch to work without blocking main login redirect!
-            await httpRequest.post("setup", { 
+            await privateApi.post("setup", {
               json: { meta: fullMeta }, 
               keepalive: true 
             });
@@ -156,7 +156,7 @@ export const authProvider: AuthProvider = {
     try {
       /** @OPTION : make sure logout api success */
       // , { keepalive: true}
-      // const response: any = await httpRequest.post('logout').json();
+      // const response: any = await privateApi.post('logout').json();
       // console.log('response:', response);
 
       // if(!response?.error){
@@ -182,7 +182,7 @@ export const authProvider: AuthProvider = {
        * It doesn't have to be successful
        */
       // Logout returns 204 No Content — readJson tolerates the empty body.
-      await readJson(httpRequest.post('logout', { keepalive: true }));
+      await readJson(privateApi.post('logout', { keepalive: true }));
 
       clearUser(); // Clear data
       featureApi.clearLocale(); // Reset the active locale strategy's stored value
@@ -248,7 +248,7 @@ export const authProvider: AuthProvider = {
     // Request API
     authCheckPromise = (async () => {
       try {
-        const response: any = await httpRequest('me', { retry: retryOnServerErrors }).json();
+        const response: any = await privateApi('me', { retry: retryOnServerErrors }).json();
         // console.log('check response:', response);
 
         if(!response?.error && response?.data){
@@ -338,7 +338,7 @@ export const authProvider: AuthProvider = {
     };
 
     try {
-      const response: any = await api.post('forgot-password', { json }).json();
+      const response: any = await publicApi.post('forgot-password', { json }).json();
       // console.log('response:', response);
 
       if(!response?.error){

@@ -28,12 +28,14 @@ Node.js (Express/NestJS), Bun (ElysiaJS), and Python.
 | 2 | [Presets](Presets) | Preset contract and use cases |
 | 3 | [Architecture](Architecture) | Core, UI, locale-switcher, SEO boundaries |
 | 4 | [API Responses](API-Responses) | Response contract, computed fields, porting notes |
-| 5 | [Feature Management](Feature-Management) | Install, remove, dry-run, safety |
-| 6 | [UI](UI) | Bundled React/Ant Design app and build |
-| 7 | [Internationalization](Internationalization) | Locale backend and UI strategies |
-| 8 | [SEO](SEO) | Public shell, metadata, page translations |
-| 9 | [Language Ports](Language-Ports) | Cross-language contract and roadmap |
-| 10 | [Contributing](Contributing) | Development workflow and tests |
+| 5 | [Authentication](Authentication) | Sanctum, Socialite, registration, providers, presets, RBAC |
+| 6 | [Feature Management](Feature-Management) | Install, remove, dry-run, safety |
+| 7 | [UI](UI) | Bundled React/Ant Design app and build |
+| 8 | [Internationalization](Internationalization) | Locale backend and UI strategies |
+| 9 | [SEO](SEO) | Public shell, metadata, page translations |
+| 10 | [Language Ports](Language-Ports) | Cross-language contract and roadmap |
+| 11 | [Contributing](Contributing) | Development workflow and tests |
+| 12 | [Research](Research) | Design discussions, deferred experiments |
 
 ## Goals
 

@@ -4,7 +4,7 @@ import { Button, Image, Popconfirm, Upload } from "antd";
 import { DeleteOutlined } from "@ant-design/icons"; // EyeOutlined
 import type { UploadFile, UploadProps } from "antd";
 import ImgCrop from "antd-img-crop";
-import { httpRequest } from "@/providers/dataProvider";
+import { privateApi } from "@/providers/dataProvider";
 import { getAvatarUrl, updateUser } from '@/utils/user';
 
 // const makeFileItem = (avatar: string): UploadFile => ({
@@ -59,7 +59,7 @@ export const AvatarSection = ({ identity, refetch }: any) => {
       const formData = new FormData();
       formData.append('avatar', file as Blob);
 
-      const response: any = await httpRequest.post('me/avatar', {
+      const response: any = await privateApi.post('me/avatar', {
         body: formData
       }).json();
 

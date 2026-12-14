@@ -87,11 +87,16 @@ Route::prefix('v1')->group(function(){
 
     Route::get('auth/providers', [SocialAuthController::class, 'linkedProviders']);
 
-    // Link / unlink provider (auth required)
+    // Link / unlink provider (auth required, password re-verified)
     // auth/{provider}/link | auth/link/{provider}
-    Route::post('auth/{provider}/link', [SocialAuthController::class, 'link']);
+    Route::post('auth/{provider}/link-redirect', [SocialAuthController::class, 'linkRedirect'])
+      ->middleware('throttle:sensitive');
       // ->where('provider', $providerPattern);
-    Route::delete('auth/providers/{provider}', [SocialAuthController::class, 'unlink']);
+    Route::post('auth/{provider}/link', [SocialAuthController::class, 'link'])
+      ->middleware('throttle:sensitive');
+      // ->where('provider', $providerPattern);
+    Route::delete('auth/providers/{provider}', [SocialAuthController::class, 'unlink'])
+      ->middleware('throttle:sensitive');
       // ->where('provider', $providerPattern);
 
     Route::delete('users/delete', [UserController::class, 'destroyMany'])

@@ -1,7 +1,7 @@
 import { DataProvider } from "@refinedev/core";
-// import { httpRequest, generateSort, generateFilter } from "./utils";
+// import { privateApi, generateSort, generateFilter } from "./utils";
 import { KyInstance } from "ky";
-import { httpRequest, readJson } from "./utils/httpRequest";
+import { privateApi, readJson } from "./utils/httpRequest";
 import { featureApi } from '@/core/feature';
 
 // For support response type
@@ -129,7 +129,7 @@ const parseApiResponse = (
 
 export const dataProvider = (
   apiUrl: string,
-  httpClient: KyInstance = httpRequest as unknown as KyInstance
+    httpClient: KyInstance = privateApi as unknown as KyInstance
 ): DataProvider => ({
   getList: async ({ 
     resource, 
@@ -138,7 +138,7 @@ export const dataProvider = (
     sorters, 
     meta: { method, queryContext, searchParams, q, select, mode, ...requestOptions } = {}
   }) => {
-    const response: any = await httpRequest(resource, {
+    const response: any = await privateApi(resource, {
       method: (method as MethodCommons) ?? "get",
       signal: queryContext?.signal,
       ...requestOptions,
@@ -350,7 +350,7 @@ export const dataProvider = (
     } = {},
   }) => {
     // Custom calls may hit 204 endpoints (e.g. avatar delete) — use readJson.
-    const response: any = await readJson(httpRequest(url, {
+    const response: any = await readJson(privateApi(url, {
       method: (method as MethodCommons) ?? "get",
       headers,
       json: payload,

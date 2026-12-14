@@ -17,6 +17,12 @@ let localizeHref: (to: any, lang: string) => any = (to) => to;
 let routerBasename: () => string = () => '';
 let changeLocale: (lang: string) => void | Promise<void> = async () => {};
 let clearLocale: () => void = () => {};
+/**
+ * See `FeatureApi.notifyError` in types.ts: the concrete opener is registered by
+ * `NotifyBridge` (which lives under `<AntdApp>` + `<Refine>` and therefore may
+ * call `useNotification()`). No-op until then so strategy `catch` blocks never crash.
+ */
+let notifyError: (message: string) => void = () => {};
 let userGetter: () => FeatureUser | null = () => null;
 let userUpdater: (patch: Partial<FeatureUser>) => void = () => {};
 let i18nRuntime: FeatureI18n = {
@@ -66,6 +72,12 @@ export const featureApi: FeatureApi = {
   clearLocale: () => clearLocale(),
   registerClearLocale: (fn) => {
     clearLocale = fn;
+  },
+
+  // Bridge implementation: plain modules call `notifyError()`, React side registers once.
+  notifyError: (message) => notifyError(message),
+  registerNotifyError: (fn) => {
+    notifyError = fn;
   },
 
   getUser: () => userGetter(),

@@ -5,7 +5,7 @@ use App\Http\Controllers\Controller;
 use App\Models\{User,UserProvider};
 use App\Traits\HasSupportedProviders;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\{Auth,DB};
+use Illuminate\Support\Facades\{Auth,DB,Hash};
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -45,6 +45,65 @@ class SocialAuthController extends Controller{
   }
 
   /**
+   * SPA — link Step 1: verify password + return OAuth redirect URL as JSON.
+   * POST /api/v1/auth/{provider}/link-redirect (auth required)
+   *
+   * The password cannot travel through the Google popup (GET callback),
+   * so it is verified here BEFORE opening the popup. The link intent is
+   * stored in session and consumed by callback().
+   */
+  public function linkRedirect(Request $request, string $provider){
+    if(!$this->isSupportedProvider($provider)){
+      return jsonError('Unsupported provider.', 422, errorCode: 'UNSUPPORTED_PROVIDER');
+    }
+
+    $user = $request->user();
+    if(!$user){
+      return jsonError('Unauthenticated.', 401, errorCode: 'UNAUTHENTICATED');
+    }
+
+    if($user->hasProvider($provider)){
+      return jsonError('Provider already linked.', 422, errorCode: 'PROVIDER_ALREADY_LINKED');
+    }
+
+    // Social-only accounts must set a password first (see POST me/password).
+    if(empty($user->password)){
+      return jsonError('Please set a password first before linking a provider.', 422, errorCode: 'PASSWORD_NOT_SET');
+    }
+
+    $request->validate([
+      'current_password' => 'required|string',
+    ]);
+
+    if(!Hash::check($request->input('current_password'), $user->password)){
+      return jsonError(__('auth.password'), 422, errorCode: 'INVALID_CURRENT_PASSWORD');
+    }
+
+    // Cache the frontend UAD payload inside the stateful session cookie
+    if($request->has('uad')){
+      $request->session()->put('oauth_uad', $request->input('uad'));
+    }
+
+    $request->session()->put('oauth_link', [
+      'user_id' => $user->id,
+      'provider' => $provider,
+    ]);
+
+    $driver = Socialite::driver($provider)
+      ->scopes($this->scopesFor($provider));
+
+    if($with = config("services.$provider.with")){
+      $driver->with($with);
+    }
+
+    if($fields = config("services.$provider.fields")){
+      $driver->fields($fields);
+    }
+
+    return jsonSuccess($driver->redirect()->getTargetUrl());
+  }
+
+  /**
    * SPA — Step 2: OAuth callback (web route — needs session).
    * GET /auth/{provider}/callback
    */
@@ -55,6 +114,44 @@ class SocialAuthController extends Controller{
 
     try{
       $socialiteUser = Socialite::driver($provider)->user();
+
+      // Link intent (from POST auth/{provider}/link-redirect):
+      // attach the Google account to the already-logged-in user
+      // instead of logging in as someone else.
+      $linkIntent = $request->session()->get('oauth_link');
+      if(
+        is_array($linkIntent)
+        && ($linkIntent['provider'] ?? null) === $provider
+        && Auth::check()
+        && (int) Auth::id() === (int) ($linkIntent['user_id'] ?? 0)
+      ){
+        $request->session()->forget('oauth_link');
+        // UAD is only used for login telemetry — drop it on link.
+        $request->session()->forget('oauth_uad');
+
+        $user = Auth::user();
+        $linkResult = $this->linkSocialiteUser($user, $provider, $socialiteUser);
+        if($linkResult !== true){
+          return view('close-popup', [
+            'provider' => $provider,
+            'mode' => 'link',
+            'error' => $linkResult,
+          ]);
+        }
+
+        return view('close-popup', ['provider' => $provider, 'mode' => 'link']);
+      }
+      // Stale link intent (user mismatch / logged out mid-popup) — consume it
+      // so it can never be replayed, then fail closed instead of logging in.
+      if(is_array($linkIntent) && ($linkIntent['provider'] ?? null) === $provider){
+        $request->session()->forget('oauth_link');
+        $request->session()->forget('oauth_uad');
+        return view('close-popup', [
+          'provider' => $provider,
+          'mode' => 'link',
+          'error' => 'link_session_mismatch',
+        ]);
+      }
 
       // Wrap in a transaction in case findOrCreateUser throws an error mid-creation
       $user = DB::transaction(function() use ($provider, $socialiteUser){
@@ -80,7 +177,7 @@ class SocialAuthController extends Controller{
           ->update(['uad' => $oauthUad]);
       }
 
-      return view('close-popup', ['provider' => $provider]);
+      return view('close-popup', ['provider' => $provider, 'mode' => 'login']);
     }catch(InvalidStateException $e){
       report($e);
       return $this->redirectError($provider, 'invalid_oauth_state');
@@ -136,10 +233,13 @@ class SocialAuthController extends Controller{
   }
 
   /**
-   * Link a social provider to existing logged-in account.
+   * Link a social provider to existing logged-in account (Mobile / direct).
    * POST /api/v1/auth/{provider}/link
-   * Body (SPA):    {} — session cookie handles auth
-   * Body (Mobile): { access_token: string }
+   * Body (Mobile): { access_token: string, current_password: string }
+   *
+   * SPA popup flow uses linkRedirect() + callback() instead — the password
+   * is verified before the popup opens because it cannot travel through
+   * the Google GET callback.
    */
   public function link(Request $request, string $provider){
     if(!$this->isSupportedProvider($provider)){
@@ -150,6 +250,19 @@ class SocialAuthController extends Controller{
 
     if($user->hasProvider($provider)){
       return jsonError('Provider already linked.', 422, errorCode: 'PROVIDER_ALREADY_LINKED');
+    }
+
+    // Social-only accounts must set a password first (see POST me/password).
+    if(empty($user->password)){
+      return jsonError('Please set a password first before linking a provider.', 422, errorCode: 'PASSWORD_NOT_SET');
+    }
+
+    $request->validate([
+      'current_password' => 'required|string',
+    ]);
+
+    if(!Hash::check($request->input('current_password'), $user->password)){
+      return jsonError(__('auth.password'), 422, errorCode: 'INVALID_CURRENT_PASSWORD');
     }
 
     try{
@@ -165,8 +278,36 @@ class SocialAuthController extends Controller{
         $socialiteUser = $socialiteUser->user();
       }
 
-      DB::beginTransaction();
+      $linkResult = $this->linkSocialiteUser($user, $provider, $socialiteUser);
+      if($linkResult !== true){
+        return match($linkResult){
+          'social_account_already_linked' => jsonError('This social account is already linked to another user.', 422, errorCode: 'SOCIAL_ACCOUNT_ALREADY_LINKED'),
+          'provider_already_linked' => jsonError('Provider already linked.', 422, errorCode: 'PROVIDER_ALREADY_LINKED'),
+          default => jsonError('Failed to link provider.', 500, errorCode: 'FAILED_TO_LINK_PROVIDER'),
+        };
+      }
 
+      return jsonSuccess(null, 'Provider linked successfully.');
+    }catch(\Throwable $e){
+      report($e);
+      return jsonError('Failed to link provider.', 500, errorCode: 'FAILED_TO_LINK_PROVIDER');
+    }
+  }
+
+  /**
+   * Attach a Socialite profile to a user. Shared by callback() (SPA popup)
+   * and link() (mobile/direct).
+   *
+   * @return true|string true on success, machine-readable error slug otherwise
+   */
+  private function linkSocialiteUser(User $user, string $provider, $socialiteUser): bool|string{
+    if($user->hasProvider($provider)){
+      return 'provider_already_linked';
+    }
+
+    DB::beginTransaction();
+
+    try{
       // Check if this social account is already linked to another user
       $existingProvider = UserProvider::query()
         ->where('provider', $provider)
@@ -175,7 +316,7 @@ class SocialAuthController extends Controller{
 
       if($existingProvider){
         DB::rollBack();
-        return jsonError('This social account is already linked to another user.', 422, errorCode: 'SOCIAL_ACCOUNT_ALREADY_LINKED');
+        return 'social_account_already_linked';
       }
 
       $user->providers()->create([
@@ -190,17 +331,18 @@ class SocialAuthController extends Controller{
       ]);
 
       DB::commit();
-      return jsonSuccess(null, 'Provider linked successfully.');
+      return true;
     }catch(\Throwable $e){
       DB::rollBack();
       report($e);
-      return jsonError('Failed to link provider.', 500, errorCode: 'FAILED_TO_LINK_PROVIDER');
+      return 'failed_to_link_provider';
     }
   }
 
   /**
    * Unlink a social provider.
    * DELETE /api/v1/auth/providers/{provider}
+   * Body: { current_password: string }
    */
   public function unlink(Request $request, string $provider){
     $user = $request->user();
@@ -209,6 +351,20 @@ class SocialAuthController extends Controller{
       ->first();
 
     if(!$providerAccount) return jsonError('Provider not linked.', 404, errorCode: 'PROVIDER_NOT_LINKED');
+
+    // Social-only accounts must set a password first — unlinking without
+    // any password proof would let a hijacked session strip login methods.
+    if(empty($user->password)){
+      return jsonError('Please set a password first before unlinking a provider.', 422, errorCode: 'PASSWORD_NOT_SET');
+    }
+
+    $request->validate([
+      'current_password' => 'required|string',
+    ]);
+
+    if(!Hash::check($request->input('current_password'), $user->password)){
+      return jsonError(__('auth.password'), 422, errorCode: 'INVALID_CURRENT_PASSWORD');
+    }
 
     $hasPassword = !empty($user->password);
     $providerCount = $user->providers()->count();

@@ -7,8 +7,12 @@
 try{
   const bc = new BroadcastChannel("{{ env('VITE_BC_NAME') }}");
   bc.postMessage({
-    type:'OAUTH_SUCCESS',
-    provider:'{{ $provider }}'
+    type: {{ ($mode ?? 'login') === 'link' ? "'OAUTH_LINK_SUCCESS'" : "'OAUTH_SUCCESS'" }},
+    provider: '{{ $provider }}',
+    mode: '{{ $mode ?? 'login' }}',
+    @if(!empty($error ?? null))
+    error: '{{ $error }}',
+    @endif
   });
   bc.close();
 }catch(e){
