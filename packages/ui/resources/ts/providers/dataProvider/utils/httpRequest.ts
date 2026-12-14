@@ -37,7 +37,7 @@ export const refreshCsrfToken = async (): Promise<void> => {
  * Base instance
  * Used for public endpoints — no credentials, no session cookie
  */
-export const api = ky.create({
+export const publicApi = ky.create({
   prefix: APP.api, // '/api/v1'
   retry: 0,
   timeout: APP.timeout,
@@ -117,7 +117,7 @@ export const api = ky.create({
  * Used for all protected /api/* endpoints.
  * Sends session cookie automatically — no Bearer token needed for SPA.
  */
-export const httpRequest = api.extend({
+export const privateApi = publicApi.extend({
   credentials: 'include', // sends session cookie on every request
   hooks: {
     afterResponse: [

@@ -3,6 +3,11 @@ import { featureApi } from '@programmeria/ui/feature';
 
 const runtime = globalThis as typeof globalThis & {
   APP: { locales: Record<string, string>; defaultLang: string };
+  localStorage: {
+    getItem(key: string): string | null;
+    setItem(key: string, value: string): void;
+    removeItem(key: string): void;
+  };
   __redirectedTo?: string;
   window: {
     __APP__: { user: { lang?: string } | null };
@@ -34,9 +39,19 @@ runtime.window = {
   },
 };
 
-const { changeUrlLang, getCurrentLang, getStoredUserLocale, localizePath } = await import(
+const { changeUrlLang, getAdminLocale, getCurrentLang, getStoredUserLocale, localizePath, stashPublicLang, clearStashedPublicLang, persistUserLocale } = await import(
   '../../packages/locale-switcher/resources/ts/url'
 );
+
+const installMemoryStorage = () => {
+  const store = new Map<string, string>();
+  runtime.localStorage = {
+    getItem: (key: string) => (store.has(key) ? store.get(key) ?? null : null),
+    setItem: (key: string, value: string) => { store.set(key, value); },
+    removeItem: (key: string) => { store.delete(key); },
+  };
+  return store;
+};
 
 describe('localizePath', () => {
   test('prefixes non-default paths', () => {
@@ -150,5 +165,96 @@ describe('getStoredUserLocale', () => {
     expect(getStoredUserLocale()).toBe('id');
 
     runtime.window.__APP__ = { user: null };
+  });
+});
+
+describe('public lang stash', () => {
+  beforeEach(() => {
+    installMemoryStorage();
+    runtime.window.__APP__ = { user: null };
+    featureApi.registerUserGetter(() => null);
+  });
+
+  test('stash helpers round-trip a supported language', async () => {
+    const url = await import('../../packages/locale-switcher/resources/ts/url');
+
+    expect(url.getStashedPublicLang()).toBeUndefined();
+
+    stashPublicLang('id');
+    expect(url.getStashedPublicLang()).toBe('id');
+
+    clearStashedPublicLang();
+    expect(url.getStashedPublicLang()).toBeUndefined();
+  });
+
+  test('ignores unsupported languages', async () => {
+    const url = await import('../../packages/locale-switcher/resources/ts/url');
+
+    stashPublicLang('xx');
+
+    expect(url.getStashedPublicLang()).toBeUndefined();
+  });
+});
+
+describe('getAdminLocale', () => {
+  beforeEach(() => {
+    installMemoryStorage();
+    runtime.window.__APP__ = { user: null };
+    featureApi.registerUserGetter(() => null);
+  });
+
+  test('falls back to the stashed public language when the user has none', () => {
+    stashPublicLang('id');
+
+    expect(getAdminLocale()).toBe('id');
+  });
+
+  test('prefers the stored user preference over the stash', () => {
+    featureApi.registerUserGetter(() => ({ lang: 'en' }));
+    stashPublicLang('id');
+
+    expect(getAdminLocale()).toBe('en');
+  });
+
+  test('returns undefined when neither source has a language', () => {
+    expect(getAdminLocale()).toBeUndefined();
+  });
+});
+
+describe('pathnameStrategy.apply', () => {
+  beforeEach(() => {
+    installMemoryStorage();
+    runtime.__redirectedTo = undefined;
+    runtime.window.location.pathname = '/articles';
+    runtime.window.location.search = '';
+    runtime.window.location.hash = '';
+    runtime.window.__APP__ = { user: null };
+    featureApi.registerUserGetter(() => null);
+  });
+
+  test('stashes the language and redirects for guests without a server call', async () => {
+    const { pathnameStrategy } = await import(
+      '../../packages/locale-switcher/resources/ts/strategies/pathname'
+    );
+
+    await pathnameStrategy.apply('id', { i18n: { changeLanguage: async () => {} }, loadLocale: async () => {} });
+
+    const url = await import('../../packages/locale-switcher/resources/ts/url');
+    expect(url.getStashedPublicLang()).toBe('id');
+    expect(runtime.__redirectedTo).toBe('/id/articles');
+  });
+});
+
+describe('persistUserLocale', () => {
+  test('skips the server call for guests', async () => {
+    featureApi.registerUserGetter(() => null);
+
+    await expect(persistUserLocale('id')).resolves.toBe(false);
+  });
+
+  test('rejects unsupported languages without a server call', async () => {
+    featureApi.registerUserGetter(() => ({ lang: 'id' }));
+
+    await expect(persistUserLocale('xx')).resolves.toBe(false);
   });
 });

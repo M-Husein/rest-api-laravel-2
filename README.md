@@ -513,12 +513,14 @@ lives in [`wiki`](wiki) and is mirrored to the GitHub wiki:
 | 2 | [Getting Started](wiki/Getting-Started.md) | Requirements, installation, first run |
 | 3 | [Presets](wiki/Presets.md) | Preset contract and use cases |
 | 4 | [Architecture](wiki/Architecture.md) | Core, UI, locale-switcher, SEO boundaries |
-| 5 | [Feature Management](wiki/Feature-Management.md) | Install, remove, dry-run, safety |
-| 6 | [UI](wiki/UI.md) | Bundled React/Ant Design app and build |
-| 7 | [Internationalization](wiki/Internationalization.md) | Locale backend and UI strategies |
-| 8 | [SEO](wiki/SEO.md) | Public shell, metadata, page translations |
-| 9 | [Language Ports](wiki/Language-Ports.md) | Cross-language contract and roadmap |
-| 10 | [Contributing](wiki/Contributing.md) | Development workflow and tests |
+| 5 | [Authentication](wiki/Authentication.md) | Sanctum, Socialite, registration, providers, presets, RBAC |
+| 6 | [Feature Management](wiki/Feature-Management.md) | Install, remove, dry-run, safety |
+| 7 | [UI](wiki/UI.md) | Bundled React/Ant Design app and build |
+| 8 | [Internationalization](wiki/Internationalization.md) | Locale backend and UI strategies |
+| 9 | [SEO](wiki/SEO.md) | Public shell, metadata, page translations |
+| 10 | [Language Ports](wiki/Language-Ports.md) | Cross-language contract and roadmap |
+| 11 | [Contributing](wiki/Contributing.md) | Development workflow and tests |
+| 12 | [Research](wiki/Research.md) | Design discussions, deferred experiments |
 
 An Indonesian translation lives in [`wiki/id-Home.md`](wiki/id-Home.md) and is published under
 `/wiki/id-Home`.

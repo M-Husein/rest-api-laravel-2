@@ -512,12 +512,14 @@ Panduan untuk port berikutnya:
 | 2 | [Getting Started](wiki/Getting-Started.md) | Kebutuhan, instalasi, menjalankan pertama kali |
 | 3 | [Presets](wiki/Presets.md) | Kontrak preset dan penggunaan |
 | 4 | [Architecture](wiki/Architecture.md) | Batas core, UI, locale-switcher, SEO |
-| 5 | [Feature Management](wiki/Feature-Management.md) | Install, remove, dry-run, keamanan |
-| 6 | [UI](wiki/UI.md) | Aplikasi React/Ant Design bawaan dan build |
-| 7 | [Internationalization](wiki/Internationalization.md) | Backend locale dan strategi UI |
-| 8 | [SEO](wiki/SEO.md) | Shell publik, metadata, terjemahan halaman |
-| 9 | [Language Ports](wiki/Language-Ports.md) | Kontrak lintas bahasa dan roadmap |
-| 10 | [Contributing](wiki/Contributing.md) | Alur pengembangan dan tes |
+| 5 | [Authentication](wiki/Authentication.md) | Sanctum, Socialite, registrasi, provider, preset, RBAC |
+| 6 | [Feature Management](wiki/Feature-Management.md) | Install, remove, dry-run, keamanan |
+| 7 | [UI](wiki/UI.md) | Aplikasi React/Ant Design bawaan dan build |
+| 8 | [Internationalization](wiki/Internationalization.md) | Backend locale dan strategi UI |
+| 9 | [SEO](wiki/SEO.md) | Shell publik, metadata, terjemahan halaman |
+| 10 | [Language Ports](wiki/Language-Ports.md) | Kontrak lintas bahasa dan roadmap |
+| 11 | [Contributing](wiki/Contributing.md) | Alur pengembangan dan tes |
+| 12 | [Research](wiki/Research.md) | Diskusi desain, eksperimen yang ditunda |
 
 Terjemahan Bahasa Indonesia berada di [`wiki/id-Home.md`](wiki/id-Home.md) dan dipublikasikan
 di `/wiki/id-Home`.

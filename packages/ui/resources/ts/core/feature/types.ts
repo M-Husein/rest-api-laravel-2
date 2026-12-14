@@ -43,6 +43,21 @@ export interface FeatureApi {
   clearLocale(): void;
   registerClearLocale(fn: () => void): void;
 
+  /**
+   * Error-notification bridge for non-React modules.
+   *
+   * Plain TS modules (e.g. locale strategies) cannot call React hooks such as
+   * Refine's `useNotification()` or antd's `App.useApp()` / `notification.useNotification()`,
+   * and antd v6 static APIs (`message.error(...)`) no longer consume the `AntdApp`
+   * context (theme/locale/z-index drift + context warnings). So instead of importing
+   * antd UI directly, non-component code reports via this bridge; a single React
+   * component mounted under `<AntdApp>` + `<Refine>` (`NotifyBridge`) registers the
+   * real opener (wired to the Refine notification provider). Defaults to a no-op
+   * until registered, so public zones / early boot stay safe.
+   */
+  notifyError(message: string): void;
+  registerNotifyError(fn: (message: string) => void): void;
+
   getUser(): FeatureUser | null;
   registerUserGetter(fn: () => FeatureUser | null): void;
 

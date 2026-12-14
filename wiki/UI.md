@@ -77,6 +77,37 @@ To disable registration:
 3. Remove the React registration page and its route.
 4. Keep the API registration endpoint disabled as well if the API is public.
 
+## Connected accounts require password confirmation
+
+`/settings` → the **Connected Accounts** tab lets a logged-in user link or unlink
+a social provider (Google). Both actions require re-entering the **current
+password**:
+
+- **Connect** opens a password modal first. The password is verified via
+  `POST /api/v1/auth/{provider}/link-redirect`, which stores a one-time link
+  intent in the session and returns the Google OAuth URL. Only after verification
+  does the Google popup open, and the callback (`GET /auth/{provider}/callback`)
+  then **links** the Google account to the current user instead of logging in as
+  somebody else. A stale intent (logout or user switch mid-popup) fails closed
+  and never falls back to login.
+- **Unlink** opens a confirmation modal asking for the current password and
+  calls `DELETE /api/v1/auth/providers/{provider}` with
+  `{ "current_password": "..." }`.
+- Accounts registered via social login have no password (`hasPassword: false`)
+  and must **set a password first** in the Password tab before they can connect
+  or disconnect a provider.
+- The mobile/direct endpoint `POST /api/v1/auth/{provider}/link` also requires
+  `current_password` alongside `access_token`.
+- Relevant error codes: `INVALID_CURRENT_PASSWORD`, `PASSWORD_NOT_SET`,
+  `PROVIDER_ALREADY_LINKED`, `SOCIAL_ACCOUNT_ALREADY_LINKED`,
+  `CANNOT_REMOVE_LAST_LOGIN_METHOD` (unlinking the last login method is still
+  blocked), `PROVIDER_NOT_LINKED`.
+- The password inputs autofocus on every open via the Modal `afterOpenChange`
+  callback (native `autoFocus` only fires on first mount because Modal content
+  stays mounted).
+
+> Details live on the [Authentication](https://github.com/M-Husein/rest-api-laravel-2/wiki/Authentication) page.
+
 ## Known limitations
 
 - Feature TypeScript targets the React UI runtime. Presets without the UI (`api`,

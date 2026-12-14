@@ -1,4 +1,4 @@
-import { httpRequest } from '@/providers/dataProvider';
+import { privateApi } from '@/providers/dataProvider';
 import type { AccessPayload } from './types';
 
 // Success contract: { data: T, message?: string }
@@ -33,7 +33,7 @@ export const getAccess = async (force = false): Promise<AccessPayload> => {
   }
 
   pendingAccess = (async () => {
-    const response = await httpRequest.get('me/access');
+    const response = await privateApi.get('me/access');
     const json = await response.json<ApiResponse<AccessPayload>>();
 
     if (!json?.data) {
@@ -63,7 +63,7 @@ export const checkAccess = async (
   id?: string | number | null,
 ): Promise<boolean> => {
   try {
-    const response = await httpRequest.post(
+    const response = await privateApi.post(
       'me/access/check',
       { json: { resource, action, id } },
     );

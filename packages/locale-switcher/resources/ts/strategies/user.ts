@@ -1,17 +1,12 @@
-import { message } from 'antd';
 import type { LocaleStrategy } from '../contract';
 import { featureApi } from '@programmeria/ui/feature';
-import { dataProvider } from '@/providers/dataProvider';
-import { getStoredUserLocale } from '../url';
+import { privateApi } from '@/providers/dataProvider';
+import { clearStashedPublicLang, getAdminLocale, stashPublicLang } from '../url';
 
-const currentUserLocale = () => getStoredUserLocale();
+const currentUserLocale = () => getAdminLocale();
 
 const saveToServer = (locale: string) =>
-  dataProvider(APP.api).custom?.({
-    url: 'me/language',
-    method: 'put',
-    payload: { lang: locale },
-  });
+  privateApi.put('me/language', { json: { lang: locale } }).json();
 
 export const userStrategy: LocaleStrategy = {
   name: 'user',
@@ -20,6 +15,7 @@ export const userStrategy: LocaleStrategy = {
     const previous = currentUserLocale() ?? null;
 
     featureApi.updateUser({ lang: locale });
+    stashPublicLang(locale);
     document.documentElement.lang = locale;
 
     try {
@@ -28,13 +24,27 @@ export const userStrategy: LocaleStrategy = {
       await saveToServer(locale);
     } catch {
       featureApi.updateUser({ lang: previous });
-      document.documentElement.lang = previous || APP.defaultLang;
-      message.error(featureApi.translate('error.unspecific'));
-      await ctx.i18n.changeLanguage(previous || APP.defaultLang);
-      await ctx.loadLocale(previous || APP.defaultLang);
+
+      const fixLang = previous || APP.defaultLang;
+      document.documentElement.lang = fixLang;
+      /**
+       * Failure notice via the `featureApi.notifyError` bridge (NOT antd `message.error`).
+       *
+       * Why: this strategy is a plain module run through `featureApi.changeLocale()` —
+       * outside React render — so hooks (`useNotification()`, `App.useApp()`) cannot be
+       * called here, and antd v6 static `message.error()` no longer consumes the
+       * `AntdApp` context (console warnings + theme/locale/z-index drift). The real
+       * opener is registered once by `NotifyBridge` (mounted inside `<Refine>` +
+       * `<AntdApp>` in `RefineProvider.tsx`) and wired to the Refine notification
+       * provider; until then it is a safe no-op. Rollback above still runs first,
+       * so the UI locale is already restored when this toast appears.
+       */
+      featureApi.notifyError(featureApi.translate('error.unspecific'));
+      await ctx.i18n.changeLanguage(fixLang);
+      await ctx.loadLocale(fixLang);
     }
   },
   getRouterBasename: () => '',
   localizeHref: (to) => to,
-  clear: () => {},
+  clear: () => clearStashedPublicLang(),
 };

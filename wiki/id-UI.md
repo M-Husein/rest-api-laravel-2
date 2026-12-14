@@ -77,6 +77,37 @@ Untuk menonaktifkan registrasi:
 3. Hapus halaman registrasi React dan route-nya.
 4. Nonaktifkan juga endpoint registrasi API jika API bersifat publik.
 
+## Akun terhubung wajib konfirmasi password
+
+`/settings` → tab **Connected Accounts** memungkinkan user yang sedang login
+menautkan atau melepas provider sosial (Google). Kedua aksi tersebut wajib
+memasukkan ulang **password saat ini**:
+
+- **Connect** membuka modal password terlebih dahulu. Password diverifikasi via
+  `POST /api/v1/auth/{provider}/link-redirect`, yang menyimpan intent link
+  sekali pakai di session dan mengembalikan URL OAuth Google. Popup Google baru
+  dibuka setelah verifikasi lolos, lalu callback
+  (`GET /auth/{provider}/callback`) **menautkan** akun Google ke user saat ini,
+  bukan login sebagai orang lain. Intent basi (logout atau ganti user di tengah
+  popup) digagalkan secara tertutup dan tidak pernah fallback ke login.
+- **Unlink** membuka modal konfirmasi yang meminta password saat ini, lalu
+  memanggil `DELETE /api/v1/auth/providers/{provider}` dengan body
+  `{ "current_password": "..." }`.
+- Akun yang daftar via social login belum punya password (`hasPassword: false`)
+  dan wajib **set password dulu** di tab Password sebelum bisa menambah atau
+  melepas provider.
+- Endpoint mobile/langsung `POST /api/v1/auth/{provider}/link` juga mewajibkan
+  `current_password` di samping `access_token`.
+- Kode error terkait: `INVALID_CURRENT_PASSWORD`, `PASSWORD_NOT_SET`,
+  `PROVIDER_ALREADY_LINKED`, `SOCIAL_ACCOUNT_ALREADY_LINKED`,
+  `CANNOT_REMOVE_LAST_LOGIN_METHOD` (melepas metode login terakhir tetap
+  ditolak), `PROVIDER_NOT_LINKED`.
+- Input password selalu autofocus setiap modal dibuka via callback
+  `afterOpenChange` pada Modal (`autoFocus` bawaan hanya jalan saat pertama
+  di-mount karena konten Modal tetap menempel di DOM).
+
+> Detail ada di halaman [Autentikasi](https://github.com/M-Husein/rest-api-laravel-2/wiki/id-Authentication).
+
 ## Keterbatasan yang diketahui
 
 - TypeScript fitur menargetkan runtime UI React. Preset tanpa UI (`api`, `multilingual`)

@@ -11,7 +11,7 @@ import { AppTheme } from '@/contexts/app/Context';
 import { SplashScreen } from '@/components/SplashScreen';
 import { useNotificationProvider } from '@/providers/notificationProvider';
 import { RESOURCES } from '@/routes/resources';
-import { featureApi } from '@/core/feature';
+import { featureApi, NotifyBridge } from '@/core/feature';
 import { useAppLocale } from '@/core/locale';
 
 const customTitleHandler = () => document.title || APP.name;
@@ -84,9 +84,18 @@ export const RefineProvider = (props: {
           },
         }}
       >
-        <Outlet />
+        {/*
+          NotifyBridge must stay INSIDE <Refine> (needs Refine's notification context
+          for `useNotification()`) and INSIDE <AppTheme>/<AntdApp> (needs antd's
+          notification context via `useNotificationProvider`). It registers the real
+          error opener on `featureApi` once, so plain modules like locale strategies
+          can call `featureApi.notifyError(msg)` instead of deprecated antd statics.
+        */}
+        <NotifyBridge>
+          <Outlet />
 
-        <DocumentTitleHandler handler={customTitleHandler} />
+          <DocumentTitleHandler handler={customTitleHandler} />
+        </NotifyBridge>
       </Refine>
     </AppTheme>
   );

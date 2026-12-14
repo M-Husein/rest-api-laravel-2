@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect } from "react";
 import { openWindow } from '@/utils/browser';
-import { httpRequest } from '@/providers/dataProvider';
+import { privateApi } from '@/providers/dataProvider';
 import { getMeta } from '@/utils/browser';
 import { updateUser, getAvatarUrl } from '@/utils/user';
 
 type UseSocialAuthOptions = {
   onSuccess?: () => void;
+  onError?: (message: string) => void;
 };
 
 export const useSocialAuth = (options: UseSocialAuthOptions = {}) => {
@@ -19,8 +20,113 @@ export const useSocialAuth = (options: UseSocialAuthOptions = {}) => {
     popupRef.current = null;
   };
 
-  const handleAuth = async (provider: string) => {
+  const openOAuthWindow = async (
+    provider: string,
+    url: string,
+    mode: 'login' | 'link'
+  ) => {
     // If a popup is already open, just focus it
+    if(popupOpen && popupRef.current){
+      popupRef.current.focus();
+      return;
+    }
+
+    setPopupOpen(provider);
+
+    const bc = new BroadcastChannel(import.meta.env.VITE_BC_NAME);
+    let completed = false;
+
+    const handleBeforeUnload = () => {
+      if(popupRef.current && !popupRef.current.closed){
+        popupRef.current.close();
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    bc.onmessage = async (evt) => {
+      const expectedType = mode === 'link' ? 'OAUTH_LINK_SUCCESS' : 'OAUTH_SUCCESS';
+      if(evt.data?.type !== expectedType) return;
+
+      if(evt.data?.error){
+        completed = true;
+        cleanUp(bc);
+        window.removeEventListener('beforeunload', handleBeforeUnload);
+        options.onError?.(evt.data.error);
+        return;
+      }
+
+      completed = true;
+      cleanUp(bc);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+
+      if(mode === 'link'){
+        // Link flow: the session user is unchanged, just refresh linked list.
+        if(options.onSuccess){
+          options.onSuccess();
+        }
+        return;
+      }
+
+      // Await the setup telemetry process completely before moving forward
+      try {
+        const fullMeta = await getMeta();
+
+        const response: any = await privateApi.post("setup", {
+          json: { meta: fullMeta },
+          keepalive: true
+        }).json();
+
+        // Synchronize Refine's expected sessionStorage payload
+        if (response?.data) {
+          updateUser({
+            ...response.data,
+            avatar: getAvatarUrl(response.data.avatar),
+            authenticated: true
+          });
+        }
+      } catch {
+        // console.error("Telemetry registration failed:", err);
+      }
+
+      /**
+       * Use callback if provided,
+       * otherwise default redirect to '/'
+       * or reload if current location is '/'
+       */
+      if(options.onSuccess){
+        options.onSuccess();
+      }else{
+        let windowLocation = window.location;
+        windowLocation.pathname !== '/'
+          ? windowLocation.replace('/')
+          : windowLocation.reload();
+      }
+    };
+
+    const popup = openWindow({
+      url,
+      title: 'Auth ' + provider,
+      width: screen.width / 2,
+      height: screen.height - 215,
+      onClose: () => {
+        window.removeEventListener('beforeunload', handleBeforeUnload);
+        if(completed) return;
+        cleanUp(bc);
+      }
+    });
+
+    popupRef.current = popup;
+
+    if(!popup){
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      cleanUp(bc);
+      // alert('Please allow popups for this site.');
+    }
+  };
+
+  const handleAuth = async (provider: string) => {
+    // Login / register flow (public redirect endpoint).
     if(popupOpen && popupRef.current){
       popupRef.current.focus();
       return;
@@ -35,8 +141,8 @@ export const useSocialAuth = (options: UseSocialAuthOptions = {}) => {
         fetchOptions.json = { uad: uaData.toJSON() };
       }
 
-      const response: any = await httpRequest(
-        `auth/${provider}/redirect`, 
+      const response: any = await privateApi(
+        `auth/${provider}/redirect`,
         fetchOptions
       ).json();
 
@@ -45,79 +151,19 @@ export const useSocialAuth = (options: UseSocialAuthOptions = {}) => {
         return;
       }
 
-      const bc = new BroadcastChannel(import.meta.env.VITE_BC_NAME);
-      let completed = false;
+      await openOAuthWindow(provider, response.data, 'login');
+    }catch{
+      setPopupOpen(null);
+    }
+  };
 
-      const handleBeforeUnload = () => {
-        if(popupRef.current && !popupRef.current.closed){
-          popupRef.current.close();
-        }
-      };
-
-      window.addEventListener('beforeunload', handleBeforeUnload);
-
-      bc.onmessage = async (evt) => {
-        if(evt.data?.type !== 'OAUTH_SUCCESS') return;
-
-        completed = true;
-        cleanUp(bc);
-        window.removeEventListener('beforeunload', handleBeforeUnload);
-
-        // Await the setup telemetry process completely before moving forward
-        try {
-          const fullMeta = await getMeta();
-          
-          const response: any = await httpRequest.post("setup", { 
-            json: { meta: fullMeta },
-            keepalive: true
-          }).json();
-
-          // Synchronize Refine's expected sessionStorage payload
-          if (response?.data) {
-            updateUser({ 
-              ...response.data, 
-              avatar: getAvatarUrl(response.data.avatar),
-              authenticated: true 
-            });
-          }
-        } catch {
-          // console.error("Telemetry registration failed:", err);
-        }
-
-        /**
-         * Use callback if provided, 
-         * otherwise default redirect to '/'
-         * or reload if current location is '/'
-         */
-        if(options.onSuccess){
-          options.onSuccess();
-        }else{
-          let windowLocation = window.location;
-          windowLocation.pathname !== '/'
-            ? windowLocation.replace('/')
-            : windowLocation.reload();
-        }
-      };
-
-      const popup = openWindow({
-        url: response.data,
-        title: 'Auth ' + provider,
-        width: screen.width / 2,
-        height: screen.height - 215,
-        onClose: () => {
-          window.removeEventListener('beforeunload', handleBeforeUnload);
-          if(completed) return;
-          cleanUp(bc);
-        }
-      });
-
-      popupRef.current = popup;
-
-      if(!popup){
-        window.removeEventListener('beforeunload', handleBeforeUnload);
-        cleanUp(bc);
-        // alert('Please allow popups for this site.');
-      }
+  /**
+   * Link flow: the caller already verified the password via
+   * POST auth/{provider}/link-redirect and passes the returned URL.
+   */
+  const handleLink = async (provider: string, url: string) => {
+    try{
+      await openOAuthWindow(provider, url, 'link');
     }catch{
       setPopupOpen(null);
     }
@@ -131,5 +177,5 @@ export const useSocialAuth = (options: UseSocialAuthOptions = {}) => {
     };
   }, []);
 
-  return { popupOpen, handleAuth };
+  return { popupOpen, handleAuth, handleLink };
 };
