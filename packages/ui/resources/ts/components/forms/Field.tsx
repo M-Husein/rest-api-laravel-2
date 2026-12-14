@@ -44,7 +44,7 @@ export const Field = ({
   const errorAriaDescribeBy = myId + "_err";
   
   // RHF's get helper safely parses dot-notation paths like "posts.0.title"
-  const fixError = get(error, name);
+  const fixError: any = get(error, name);
 
   // console.log({ fixError, error });
 
