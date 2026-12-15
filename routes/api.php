@@ -99,6 +99,15 @@ Route::prefix('v1')->group(function(){
       ->middleware('throttle:sensitive');
       // ->where('provider', $providerPattern);
 
+    Route::prefix('admin')->group(function(){
+      Route::apiResource('contacts', ContactController::class)
+        ->middlewareFor('index', 'rbac:contacts.view,viewAny,App\Models\Contact')
+        ->middlewareFor('store', 'rbac:contacts.create,create,App\Models\Contact')
+        ->middlewareFor('show', 'rbac:contacts.view,view,App\Models\Contact')
+        ->middlewareFor('update', 'rbac:contacts.update,update,App\Models\Contact')
+        ->middlewareFor('destroy', 'rbac:contacts.delete,delete,App\Models\Contact');
+    });
+
     Route::delete('users/delete', [UserController::class, 'destroyMany'])
       ->middleware('rbac:users.delete,deleteAny,App\Models\User');
     Route::apiResource('users', UserController::class)

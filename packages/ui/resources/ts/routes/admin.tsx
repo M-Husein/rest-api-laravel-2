@@ -96,6 +96,15 @@ export const adminRoutes: any[] = [
               },
             ],
           },
+          {
+            path: "contacts",
+            children: [
+              {
+                index: true,
+                element: lazyComponent(lazy(() => import('@/pages/admin/settings/contacts/Page')))
+              },
+            ],
+          },
         ],
       },
     ]
