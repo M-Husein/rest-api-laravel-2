@@ -404,7 +404,9 @@ export const Sider = ({
           styles={{
             body: { padding: 0, overflow: 'unset' }
           }}
-          maskClosable
+          // mask={{
+          //   closable: true
+          // }}
           rootClassName="z-1052 drawerMain siderMain"
         >
           <Layout>

@@ -1,7 +1,7 @@
 import { HomeOutlined, UserOutlined, SettingOutlined, ToolOutlined, TranslationOutlined } from '@ant-design/icons';
-import { LuFlag } from "react-icons/lu";
-import { GrCurrency } from "react-icons/gr";
-import { PiMapPinAreaFill, PiCity, PiPhone } from "react-icons/pi";
+// import { LuFlag } from "react-icons/lu";
+// import { GrCurrency } from "react-icons/gr";
+import { PiPhone } from "react-icons/pi"; // PiMapPinAreaFill, PiCity, 
 
 export const RESOURCES: any[] = [
   {
@@ -14,26 +14,26 @@ export const RESOURCES: any[] = [
     list: "/articles",
     meta: { label: "Articles", external: true }
   },
-  {
-    name: "currency",
-    list: "/currencies",
-    meta: { label: "Currencies", icon: <GrCurrency /> }
-  },
-  {
-    name: "country",
-    list: "/country",
-    meta: { label: "Country", icon: <LuFlag /> }
-  },
-  {
-    name: "province",
-    list: "/province",
-    meta: { label: "Province", icon: <PiMapPinAreaFill /> }
-  },
-  {
-    name: "city",
-    list: "/city",
-    meta: { label: "City", icon: <PiCity /> }
-  },
+  // {
+  //   name: "currency",
+  //   list: "/currencies",
+  //   meta: { label: "Currencies", icon: <GrCurrency /> }
+  // },
+  // {
+  //   name: "country",
+  //   list: "/country",
+  //   meta: { label: "Country", icon: <LuFlag /> }
+  // },
+  // {
+  //   name: "province",
+  //   list: "/province",
+  //   meta: { label: "Province", icon: <PiMapPinAreaFill /> }
+  // },
+  // {
+  //   name: "city",
+  //   list: "/city",
+  //   meta: { label: "City", icon: <PiCity /> }
+  // },
   {
     name: "devs",
     list: "/devs",
