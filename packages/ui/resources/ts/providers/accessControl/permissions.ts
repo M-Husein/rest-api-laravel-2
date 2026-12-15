@@ -67,6 +67,9 @@ export const ACTION_PERMISSIONS: Record<string, Record<string, string>> = {
   app: {
     list: 'admin.access',
   },
+  'clear-cache': {
+    clear: 'cache.clear',
+  },
   languages: {
     list: 'languages.view',
     show: 'languages.view',
