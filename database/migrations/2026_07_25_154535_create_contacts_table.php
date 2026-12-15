@@ -14,11 +14,11 @@ return new class extends Migration{
       // e.g. "Email", "Instagram"
       $table->string('label');
 
-      // e.g. "john@example.com"
-      $table->string('value');
-
       // e.g. "email", "phone", "link", "social"
       $table->string('type')->nullable();
+
+      // e.g. "john@example.com"
+      $table->string('value');
 
       // URL or path
       $table->string('icon')->nullable();

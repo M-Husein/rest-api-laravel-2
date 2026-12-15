@@ -12,7 +12,7 @@ export const RESOURCES: any[] = [
   {
     name: "articles",
     list: "/articles",
-    meta: { label: "Articles", external: true }
+    meta: { label: "Articles" } // , external: true
   },
   // {
   //   name: "currency",
