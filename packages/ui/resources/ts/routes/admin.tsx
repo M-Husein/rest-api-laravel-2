@@ -49,6 +49,10 @@ export const adminRoutes: any[] = [
         path: "settings",
         children: [
           {
+            path: "app",
+            element: lazyComponent(lazy(() => import('@/pages/admin/settings/app/Page')))
+          },
+          {
             path: "users",
             children: [
               {

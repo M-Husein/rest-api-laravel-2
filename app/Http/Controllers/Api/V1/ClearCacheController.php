@@ -1,12 +1,16 @@
 <?php
 namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
-// use App\Http\Requests\ClearCacheRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Artisan,Log};
 
 class ClearCacheController extends Controller{
   public function __invoke(Request $request){
+    $validated = $request->validate([
+      'types' => 'bail|required|array|min:1',
+      'types.*' => 'in:cache,config,route,view,event,compiled'
+    ]);
+
     $typeToCommand = [
       'cache' => 'cache:clear',
       'config' => 'config:clear',
@@ -17,7 +21,7 @@ class ClearCacheController extends Controller{
     ];
 
     $cleared = [];
-    foreach ($request->types as $type) {
+    foreach ($validated['types'] as $type) {
       $command = $typeToCommand[$type];
       $exitCode = Artisan::call($command);
 
@@ -37,10 +41,10 @@ class ClearCacheController extends Controller{
     }
 
     $user = $request->user();
-    Log::channel('maintenance')->info("Cache cleared by {$user->username}.", [
+    Log::channel('maintenance')->info('Cache cleared by '.($user->username ?? $user->name ?? ('user #'.$user->id)).'.', [
       'types' => implode(',', $cleared),
       'user_id' => $user->id,
-      'email' => $user->email, // Option
+      // 'email' => $user->email, // Option
       'ip' => $request->ip()
     ]);
 

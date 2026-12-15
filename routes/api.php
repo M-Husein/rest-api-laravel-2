@@ -14,12 +14,12 @@ use App\Http\Controllers\Api\V1\{
   ArticleController,
   ContactController,
   LoginHistoriesController,
+  LoggedUsersController,
   ClearCacheController
 };
 
 Route::prefix('v1')->group(function(){
   Route::get('locales/{lang}/common', [TranslationController::class, 'getCommon']);
-
   Route::get('articles', [ArticleController::class, 'index']);
   Route::get('contacts', [ContactController::class, 'index']);
 
@@ -123,6 +123,19 @@ Route::prefix('v1')->group(function(){
 
     Route::post('clear-cache', ClearCacheController::class)
       ->middleware('rbac:cache.clear');
+
+    // Admin: logged-in users management (audit table login_histories is read-only;
+    // kickout works by deleting SPA sessions and/or Sanctum tokens only).
+    Route::get('logged-users', [LoggedUsersController::class, 'index'])
+      ->middleware('rbac:login_histories.view');
+    Route::get('logged-users/{id}', [LoggedUsersController::class, 'show'])
+      ->middleware('rbac:login_histories.view');
+    Route::delete('logged-users/{id}/tokens/{tokenId}', [LoggedUsersController::class, 'destroyToken'])
+      ->middleware('rbac:users.delete');
+    Route::delete('logged-users/{id}/sessions/{sessionId}', [LoggedUsersController::class, 'destroySession'])
+      ->middleware('rbac:users.delete');
+    Route::post('logged-users/revoke', [LoggedUsersController::class, 'revoke'])
+      ->middleware('rbac:users.delete');
   });
 
   // Session Management (SPA — web devices)
