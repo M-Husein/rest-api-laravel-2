@@ -55,6 +55,14 @@ export const adminRoutes: any[] = [
                 index: true,
                 element: lazyComponent(lazy(() => import('@/pages/admin/settings/users/Page')))
               },
+              {
+                path: "create",
+                element: lazyComponent(lazy(() => import('@/pages/admin/settings/users/create/Page')))
+              },
+              {
+                path: ":id",
+                element: lazyComponent(lazy(() => import('@/pages/admin/settings/users/edit/Page')))
+              },
             ],
           },
           {

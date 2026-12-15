@@ -51,6 +51,9 @@ export const RESOURCES: any[] = [
   {
     name: "users",
     list: "/settings/users",
+    create: "/settings/users/create",
+    edit: "/settings/users/:id",
+    show: "/settings/users/:id",
     meta: { parent: "settings", label: "Users", icon: <UserOutlined /> },
   },
   {

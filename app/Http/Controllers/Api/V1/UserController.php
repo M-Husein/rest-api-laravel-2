@@ -9,6 +9,10 @@ use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use App\Models\User;
+use App\Support\Rbac\RbacPreset;
+use Carbon\Carbon;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class UserController extends Controller{
   /**
@@ -93,15 +97,50 @@ class UserController extends Controller{
         'required',
         'string',
         'min:6'
+      ],
+      'email_verified_at' => [
+        'nullable',
+        'date'
+      ],
+      'role' => [
+        'required',
+        'string',
+        Rule::in([User::ROLE_ADMIN, User::ROLE_MEMBER])
       ]
     ]);
+
+    $actor = $request->user();
+
+    // Role guards are skipped when RBAC is disabled (preset "none"):
+    // role assignment is then free, mirroring the open route middleware.
+    $enforceRoleGuards = RbacPreset::current() !== RbacPreset::NONE;
+
+    // Only the system account may grant the Admin role.
+    abort_if(
+      $enforceRoleGuards
+        && $data['role'] === User::ROLE_ADMIN
+        && !$this->isSystemUser($actor),
+      403,
+      'Only SuperAdmin can assign the Admin role.'
+    );
+
+    // Only users with the Admin role may pre-verify an email on create.
+    abort_if(
+      $enforceRoleGuards
+        && !empty($data['email_verified_at'])
+        && !$actor->hasRole(User::ROLE_ADMIN),
+      403,
+      'Only Admin can set email verification.'
+    );
 
     $user = User::create([
       'name' => $data['name'],
       'email' => mb_strtolower($data['email']),
       'username' => $data['username'] ?? null,
+      'email_verified_at' => $data['email_verified_at'] ?? null,
       'password' => Hash::make($data['password'])
     ]);
+    $user->assignRole(Role::findOrCreate($data['role'], 'web'));
     $user->loadMissing('roles');
 
     return jsonSuccess((new UserResource($user))->resolve($request), '', 201);
@@ -165,8 +204,81 @@ class UserController extends Controller{
         'nullable',
         'string',
         'min:6'
+      ],
+      'email_verified_at' => [
+        'nullable',
+        'date'
+      ],
+      'role' => [
+        'required',
+        'string',
+        Rule::in([User::ROLE_ADMIN, User::ROLE_MEMBER])
       ]
     ]);
+
+    $actor = $request->user();
+    $currentRole = $user->getRoleAttribute();
+
+    // Role guards are skipped when RBAC is disabled (preset "none").
+    $enforceRoleGuards = RbacPreset::current() !== RbacPreset::NONE;
+
+    if($data['role'] !== $currentRole){
+      if($enforceRoleGuards){
+        // Nobody — not even SuperAdmin — may change their own role.
+        abort_if(
+          $user->is($actor),
+          403,
+          'You cannot change your own role.'
+        );
+
+        // Only the system account may grant or revoke the Admin role.
+        abort_if(
+          ($currentRole === User::ROLE_ADMIN || $data['role'] === User::ROLE_ADMIN)
+            && !$this->isSystemUser($actor),
+          403,
+          'Only SuperAdmin can change the role of an Admin user.'
+        );
+
+        // Never demote the last remaining Admin.
+        if($currentRole === User::ROLE_ADMIN && $data['role'] !== User::ROLE_ADMIN){
+          $otherAdmins = User::role(User::ROLE_ADMIN)
+            ->whereKeyNot($user->getKey())
+            ->exists();
+
+          abort_unless(
+            $otherAdmins,
+            403,
+            'Cannot demote the last Admin user.'
+          );
+        }
+      }
+
+      $user->syncRoles([Role::findOrCreate($data['role'], 'web')]);
+      app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
+    // Email verification is immutable once set: any change to an existing
+    // timestamp is rejected in every preset. The block only runs when the
+    // key is present, so older clients that omit it are unaffected.
+    if(array_key_exists('email_verified_at', $data)){
+      $currentVerified = $user->email_verified_at;
+      $incomingVerified = $data['email_verified_at'];
+
+      if($currentVerified !== null && $this->verifiedAtDiffers($currentVerified, $incomingVerified)){
+        abort(403, 'Email verification cannot be changed once set.');
+      }
+
+      // Only users with the Admin role may set verification on an unverified email.
+      if($currentVerified === null && !empty($incomingVerified)){
+        abort_if(
+          $enforceRoleGuards && !$actor->hasRole(User::ROLE_ADMIN),
+          403,
+          'Only Admin can set email verification.'
+        );
+
+        $user->email_verified_at = $incomingVerified;
+      }
+    }
 
     $user->name = $data['name'];
     $user->email = mb_strtolower($data['email']);
@@ -182,6 +294,29 @@ class UserController extends Controller{
     $user->loadMissing('roles');
 
     return jsonSuccess((new UserResource($user))->resolve($request));
+  }
+
+  /**
+   * Whether the given user is the system account.
+   *
+   * Mirrors the frontend `isUserSystem()` check: role Admin
+   * with the reserved SuperAdmin username.
+   */
+  private function isSystemUser(User $user): bool{
+    return $user->hasRole(User::ROLE_ADMIN) && $user->username === 'SuperAdmin';
+  }
+
+  /**
+   * Whether an incoming `email_verified_at` value differs from the stored one.
+   * Clearing the value counts as a change. The `date` validation rule runs
+   * first, so the incoming value is parseable here.
+   */
+  private function verifiedAtDiffers($current, $incoming): bool{
+    if($incoming === null || $incoming === ''){
+      return true;
+    }
+
+    return Carbon::parse($incoming)->ne($current);
   }
 
   /**
