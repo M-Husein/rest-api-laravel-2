@@ -5,7 +5,7 @@ import { Button, Modal } from 'antd';
 // import { EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useGetIdentity, useCan, CanAccess, useTranslate, useDelete, useDeleteMany } from "@refinedev/core";
 import { useTable, getDefaultSortOrder } from "@/utils/core";
-import { useSearchParams, Link } from "react-router";
+import { useSearchParams, Link, useNavigate } from "react-router";
 import dayjs from 'dayjs';
 import { ButtonReload } from '@/components/ButtonReload';
 import { Table } from '@/components/table/Table';
@@ -21,6 +21,7 @@ const Content = ({ title }: { title: string }) => {
   const { mutate: mutateDeleteMany, mutation: mutationDeleteMany } = useDeleteMany();
   const [modalApi, modalContextHolder] = Modal.useModal();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const q = searchParams.get("q") ?? "";
   const [selectedRowKeys, setSelectedRowKeys] = useState<any[]>([]);
 
@@ -190,16 +191,17 @@ const Content = ({ title }: { title: string }) => {
         const isSystem = isUserSystem(row);
         return (
           <>
-            <CanAccess resource="users" action="edit" params={{ id: row.id }}>
-              <Button
-                title="Edit"
-                size="small"
-                ghost
-                type="primary"
-                icon={<b>✏️</b>}
-                disabled={(isSystem && !isUserSystem(currentUser)) || loadingProcess}
-              />
-            </CanAccess>
+              <CanAccess resource="users" action="edit" params={{ id: row.id }}>
+                <Button
+                  title="Edit"
+                  size="small"
+                  ghost
+                  type="primary"
+                  icon={<b>✏️</b>}
+                  disabled={(isSystem && !isUserSystem(currentUser)) || loadingProcess}
+                  onClick={() => navigate(String(row.id))}
+                />
+              </CanAccess>
             {' '}
             {!isSystem && (
               <CanAccess resource="users" action="delete" params={{ id: row.id }}>
@@ -244,13 +246,14 @@ const Content = ({ title }: { title: string }) => {
             onClick={() => refetch()}
           />
           
-          <Button
-            type="primary"
-          >
-            <CanAccess resource="users" action="create">
+          <CanAccess resource="users" action="create">
+            <Button
+              type="primary"
+              onClick={() => navigate("create")}
+            >
               Create
-            </CanAccess>
-          </Button>
+            </Button>
+          </CanAccess>
         </>
       }
       defaultValue={q}
